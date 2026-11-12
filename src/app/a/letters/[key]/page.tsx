@@ -452,7 +452,9 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
     setUnqueuedTime(!!value);
     setSendAt(value);
     const iso = value ? mountainInputToIso(value) : null;
-    setSendAtPast(!!iso && Date.parse(iso) <= Date.now());
+    const past = !!iso && Date.parse(iso) <= Date.now();
+    setSendAtPast(past);
+    if (past) { setIntentNote(""); return; } // a past time is shown as past, never remembered
     // Serialize edits so a slow earlier request cannot overwrite a later time.
     timeSaved.current = false;
     setIntentNote(deliveryCopy.intentSaving);

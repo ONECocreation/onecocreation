@@ -38,13 +38,16 @@ export async function GET(request: Request) {
   const denied = gate(request);
   if (denied) return denied;
   const letters = [];
-  for (const k of await listLetterKeys()) {
+  const keys = await listLetterKeys();
+  // One small history read per letter, all at once, instead of one after another.
+  const deliveries = await Promise.all(keys.map((k) => letterDeliverySummary(k)));
+  for (const [i, k] of keys.entries()) {
     const seeded = (EDITABLE_LETTERS as readonly string[]).includes(k);
     const o = await getLetterOverride(k);
     const meta = seeded ? null : await getLetterMeta(k);
     letters.push({
       key: k,
-      delivery: await letterDeliverySummary(k),
+      delivery: deliveries[i],
       kind: seeded ? "seeded" : "composed",
       override: o,
       default: seeded ? (LETTER_DEFAULTS[k as LetterKey] ?? null) : null,

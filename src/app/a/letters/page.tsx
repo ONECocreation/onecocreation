@@ -297,7 +297,12 @@ export default function LettersRoom() {
       })
       .catch(() => {});
   }
-  useEffect(() => { refresh(); const timer = setInterval(refresh, 15_000); return () => clearInterval(timer); }, []);
+  // The room reads every letter's history; refresh once a minute, and only while the tab is in view.
+  useEffect(() => {
+    refresh();
+    const timer = setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
   /* TASK-493: the two Reading automatic-send rows name the composed letter
    * currently riding each slot — the GET's EFFECTIVE key per slot

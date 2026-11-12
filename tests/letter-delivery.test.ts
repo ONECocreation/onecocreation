@@ -71,9 +71,13 @@ describe("truth from send records", () => {
     await expect(deliveryKv(["GET", "x"])).rejects.toThrow();
     await expect(recentSendsForLetter("moment", 8, true)).rejects.toThrow();
   });
-  it("a dangling legacy history record is unknown", async () => {
+  it("a dangling history id (expired or never written) is 'sent before', never a lock", async () => {
     lists.set("letters:sends:moment", ["expired"]);
-    expect((await letterDeliverySummary("moment")).state).toBe("unknown");
+    expect((await letterDeliverySummary("moment")).state).toBe("earlier");
+    await expect(recentSendsForLetter("moment", 8, true)).resolves.toEqual([]);
+    record(); lists.set("letters:sends:moment", ["expired", "send-1"]);
+    const sends = await recentSendsForLetter("moment", 8, true);
+    expect(sends.map((x) => x.sendId)).toEqual(["send-1"]);
   });
 });
 describe("remembering an intended time never schedules mail", () => {
@@ -91,9 +95,11 @@ describe("remembering an intended time never schedules mail", () => {
     expect((await PUT(req({ key: "moment", at: instant }, ""))).status).toBe(401);
     expect((await PUT(req({ key: "missing", at: instant }))).status).toBe(400);
     expect((await PUT(req({ key: "moment", at: "bad time" }))).status).toBe(400);
-    expect((await PUT(req({ key: "moment", at: instant }))).status).toBe(200);
+    expect((await PUT(req({ key: "moment", at: instant }))).status).toBe(400); // already past: never remembered
+    const future = "2099-01-01T18:11:00.000Z";
+    expect((await PUT(req({ key: "moment", at: future }))).status).toBe(200);
     const r = await GET(new Request("https://site.example/api/admin/letters/intent?key=moment", { headers: { cookie: "operator" } }));
-    expect((await r.json()).intent.at).toBe(instant);
+    expect((await r.json()).intent.at).toBe(future);
   });
 });
 describe("operator-only notices", () => {
@@ -122,11 +128,32 @@ describe("operator-only notices", () => {
     expect(commands.some((c) => c.includes("mail:queue"))).toBe(false);
     expect(mail.send.mock.calls[0][1].html).toContain("This note sends nothing.");
   });
-  it("future intent, any recorded send, and missing history never trigger a missed note", async () => {
-    await saveScheduleIntent("moment", instant);
+  const intentPickedAt = (setAtMs: number) =>
+    hashes.set("letters:schedule-intents", { moment: JSON.stringify({ id: "i-1", at: instant, setAtMs }) });
+  it("a future intent, or a send made after the time was picked, never triggers a missed note", async () => {
+    intentPickedAt(now - 7200_000);
     await processDeliveryNotices(now - 1000_000); expect(mail.send).not.toHaveBeenCalled();
     record({ cancelled: "1" }); await processDeliveryNotices(now); expect(mail.send).not.toHaveBeenCalled();
-    hashes.delete("letters:send:send-1"); await processDeliveryNotices(now); expect(mail.send).not.toHaveBeenCalled();
+  });
+  it("an OLDER send of the same letter does not silence a new missed moment", async () => {
+    record(); intentPickedAt(now - 60_000); // record() was made an hour before the pick
+    await processDeliveryNotices(now);
+    expect(mail.send.mock.calls.map((c) => c[1].to).sort()).toEqual(["admiral@example.com", "love@example.com"]);
+  });
+  it("a missed note is marked on the intent and later ticks skip it", async () => {
+    intentPickedAt(now - 7200_000);
+    await processDeliveryNotices(now);
+    const calls = commands.length;
+    expect(JSON.parse(hashes.get("letters:schedule-intents")!.moment).missedNotifiedAtMs).toBe(now);
+    await processDeliveryNotices(now);
+    expect(commands.length - calls).toBe(2); // the two HGETALLs only: the noted intent is not walked again
+    expect(mail.send).toHaveBeenCalledTimes(2);
+  });
+  it("a notice whose send record is gone is dropped, not walked every tick", async () => {
+    await watchDelivery("gone", "a moment_1111");
+    await processDeliveryNotices(now);
+    expect(hashes.get("letters:delivery-notices")?.gone).toBeUndefined();
+    expect(mail.send).not.toHaveBeenCalled();
   });
   it("storage outage never sends a false missed note", async () => {
     await saveScheduleIntent("moment", instant); outage = true;
