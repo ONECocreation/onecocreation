@@ -18,6 +18,8 @@ const fixture = vi.hoisted(() => ({
 
 vi.mock("@/hooks/useMemberSession", () => ({
   default: () => ({ member: fixture.signedIn ? { email: "reader@example.com" } : null }),
+  // block 978,214: the home door asks the session status before opening Love's box
+  useSessionStatus: () => ({ status: fixture.signedIn ? "email" : "signed-out" }),
 }));
 vi.mock("@/lib/mail", async (importActual) => ({
   ...await importActual<typeof import("@/lib/mail")>(),

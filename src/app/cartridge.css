@@ -643,6 +643,8 @@ html[data-oc-theme="light"] main.lions-gate-dark .keep-dark{--ink-strong:inherit
 .kit-sheet .kit-signup{max-width:none;background:none;border:0;box-shadow:none}
 .kit-sheet-close{position:absolute;top:10px;right:12px}
 .kit-sheet-switch{margin:0;text-align:center}
+/* block 978,214: Love's welcome line on the home page's box, centred over the card */
+.kit-sheet-welcome{margin:0;text-align:center}
 @media (max-width:640px){
   .kit-sheet-backdrop{align-items:flex-end;padding:0}
   .kit-sheet{width:100%;max-height:92vh;border-radius:24px 24px 0 0;padding-bottom:28px}
