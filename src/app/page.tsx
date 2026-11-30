@@ -7,6 +7,7 @@ import { tierForSubject } from "@/lib/member-tier";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import PopupHost from "@/components/PopupHost";
+import SignMeUpSheet from "@/components/reading/SignMeUpSheet";
 import PaletteVars from "@/components/PaletteVars";
 import { config } from "@/lib/puck-config";
 import { getPuckPage } from "@/lib/puck-store";
@@ -85,6 +86,8 @@ export default async function Home() {
         <SiteFooter />
         {/* STUDIO P2: popup host rides both branches of this page */}
         <PopupHost />
+        {/* block 978,214: Love's welcome box for the weekly reading buttons */}
+        <SignMeUpSheet />
       </>
     );
   }
@@ -109,6 +112,8 @@ export default async function Home() {
       {/* STUDIO P2: the popup registry's host — a no-op unless a live popup
           lists this route */}
       <PopupHost />
+      {/* block 978,214: Love's welcome box for the weekly reading buttons */}
+      <SignMeUpSheet />
     </>
   );
 }

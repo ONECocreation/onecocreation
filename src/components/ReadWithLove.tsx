@@ -1,6 +1,7 @@
 "use client";
 
 import { READING_PAGE_PATH } from "@/lib/reading-room";
+import { useHomeReadingDoorClick } from "@/components/reading/HomeReadingDoor";
 
 /* eslint-disable @next/next/no-img-element -- the habitat's own art, not an
    optimizer candidate (same idiom as sections.tsx's portrait) */
@@ -23,6 +24,8 @@ export { READING_ROOM_SLUG, READING_ROOM_PATH, readingDoorHref } from "@/lib/rea
 
 export default function ReadWithLove() {
   const href = READING_PAGE_PATH;
+  // block 978,214: on the home page a signed-out click opens Love's box
+  const onClick = useHomeReadingDoorClick();
   const body = (
     <>
       <div className="habitat">
@@ -57,7 +60,7 @@ export default function ReadWithLove() {
      words but carries no door (never a fake link) */
   if (!href) return <div className="wild-card">{body}</div>;
   return (
-    <a className="wild-card" href={href}>
+    <a className="wild-card" href={href} onClick={onClick}>
       {body}
     </a>
   );

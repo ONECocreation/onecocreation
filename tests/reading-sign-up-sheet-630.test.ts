@@ -65,7 +65,10 @@ describe("T-630 Sign me up sheet", () => {
     expect(src).toContain('setMode(signIn ? "sign-up" : "sign-in")');
     expect(src).toContain("e.preventDefault()");
     expect(src).toContain("applyMemberSession");
-    expect(src).not.toMatch(/router\.(push|replace)/);
+    // block 978,214: the ONE navigation is the home box's, after sign-in, to
+    // /reading (Love's ask). The /reading sheet still refreshes in place.
+    expect(src.match(/router\.(push|replace)/g)).toEqual(["router.push"]);
+    expect(src).toContain("if (home) router.push(READING_PAGE_PATH);");
   });
 
   it("the sign-up view keeps the list promise and the code step names where it went", () => {

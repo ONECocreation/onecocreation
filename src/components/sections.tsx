@@ -14,6 +14,7 @@ import { DEFAULT_READING_SCHEDULE, validateReadingSchedule, type ReadingSchedule
 import SubscribeForm from "./SubscribeForm";
 import type { JarKey } from "./TipJar";
 import WildDoors from "./WildDoors";
+import HomeReadingDoor from "./reading/HomeReadingDoor";
 import LightCode from "./LightCode";
 import { cartridge } from "@/brand/cartridge";
 import CosmicSky from "./CosmicSky";
@@ -151,7 +152,7 @@ export function Hero({ reading = DEFAULT_READING_SCHEDULE }: { session?: Visitor
           {readingDoor && (
             <>
               <p style={{ margin: "4px 0 0", fontSize: ".9rem", color: "var(--muted)" }}>{readingDoor.words}</p>
-              <Link className="btn btn-rose" href={readingDoor.href}>Join the Weekly Reading</Link>
+              <HomeReadingDoor className="btn btn-rose" href={readingDoor.href}>Join the Weekly Reading</HomeReadingDoor>
               {/* TASK-228 (0018.06.23 a₿): Love's own Weekly Reading art — an
                   open book whose pages curl into a heart — sits under the
                   door, the door's own width, framed like the welcome doors'

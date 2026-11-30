@@ -84,6 +84,10 @@ export default function PopupHost() {
         setDoc(d.doc);
         timerRef.current = window.setTimeout(() => {
           if (dead) return;
+          /* block 978,214: never land on top of another open dialog (the home
+             page's reading box). Skipped, not marked seen, so it can show on
+             the visitor's next page instead. */
+          if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
           if (t.oncePerSession) {
             try { sessionStorage.setItem(seenKey(name), "1"); } catch { /* private mode */ }
           }
