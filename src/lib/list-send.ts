@@ -56,6 +56,8 @@ export async function sendLetterToList(opts: ListSendOptions): Promise<ListSendR
       notBefore: opts.notBefore,
       guard: { kind: "subscribed" as const },
       sendId,
+      // Lane B: the reader's /reading door is added at send time, in tick()
+      readingDoor: true as const,
     })),
   );
   await initSendRecord(sendId, { key: opts.key, queued: list.length, segment: source ?? "all", scheduledFor });

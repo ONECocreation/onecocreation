@@ -317,7 +317,9 @@ describe("the reading sweep — the shared due-gate, the 45-minute start window"
       key: `join-reminder:reading:${STARTS_AT_MS}:a@example.com`,
       windowMs: 7 * 24 * 3600_000,
     });
-    for (const mail of sent) expect(mail.html).toContain(`href="${SITE}/reading"`);
+    /* Lane B (block 978,929): the ONE link is still the /reading page, now
+       through the reader's own signed door (reading-door.ts) */
+    for (const mail of sent) expect(mail.html).toMatch(new RegExp(`href="${SITE}/reading/door\\?k=[A-Za-z0-9_-]+\\.\\d+\\.[a-f0-9]{64}"`));
   });
 
   it("the reminder is NOT due the day before, and never once the reading has begun", async () => {
