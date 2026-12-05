@@ -13,6 +13,7 @@ import { nextReading, DEFAULT_READING_SCHEDULE, type ReadingSchedule } from "@/l
 import { listBookings } from "@/lib/booking-orders";
 import { dueOccurrenceNow } from "@/lib/reading-letters";
 import { letterFor } from "@/lib/pwyc-letters";
+import { readingDoorHtmlFor } from "@/lib/reading-door";
 
 /**
  * TASK-519 (K131, from the Love/Shawnah call) — THE JOIN LETTERS. Before
@@ -165,6 +166,15 @@ async function consented(email: string, consent: JoinConsent): Promise<boolean> 
   return consent === "not-opted-out" ? !(await isOptedOut(email)) : isSubscribed(email);
 }
 
+/** Lane B (block 978,929): the READING half's copies (consent "list", the
+ *  reading audience) get the reader's signed /reading door at send time.
+ *  The booking half never does: its link is the booking's own room, and its
+ *  address was typed at checkout, not proven by the list. */
+async function doorFor(consent: JoinConsent, mail: OutgoingMail): Promise<OutgoingMail> {
+  if (consent !== "list") return mail;
+  return { ...mail, html: await readingDoorHtmlFor(mail.to, mail.html) };
+}
+
 export type JoinSendResult = "sent" | "skippedCap" | "skippedLate" | "skippedClaimed" | "skippedUnsubscribed";
 
 /** The reminder's ONE send path, one soul at a time. `Date.now()` is
@@ -184,7 +194,7 @@ export async function sendJoinReminder(
   if (!((await capRemaining()) > 0)) return "skippedCap";
   if (!(await consented(email, consent))) return "skippedUnsubscribed";
   if (!(await onceWithin(onceKey, ONCE_WINDOW_MS))) return "skippedClaimed";
-  await sendMail("news", await joinReminderLetter(email, parts));
+  await sendMail("news", await doorFor(consent, await joinReminderLetter(email, parts)));
   return "sent";
 }
 
@@ -201,7 +211,7 @@ export async function sendJoinStart(
   if (!((await capRemaining()) > 0)) return "skippedCap";
   if (!(await consented(email, consent))) return "skippedUnsubscribed";
   if (!(await onceWithin(onceKey, ONCE_WINDOW_MS))) return "skippedClaimed";
-  await sendMail("news", await joinStartLetter(email, parts));
+  await sendMail("news", await doorFor(consent, await joinStartLetter(email, parts)));
   return "sent";
 }
 

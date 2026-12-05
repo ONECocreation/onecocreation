@@ -2,6 +2,7 @@ import { sendMail, capRemaining, onceWithin, brandShell, type OutgoingMail } fro
 import { siteBase, unsubscribeUrl, isSubscribed, listSubscribersByTag, listActiveSubscribers, markReadingConfirmed } from "@/lib/subscribers";
 import { getSiteConfig } from "@/lib/site-config";
 import { nextReading, DEFAULT_READING_SCHEDULE, type ReadingSchedule } from "@/lib/reading-schedule";
+import { readingDoorHtmlFor } from "@/lib/reading-door";
 import { zonedDateParts } from "@/lib/booking-time";
 import {
   AUTO_SLOT_BUILTIN,
@@ -254,6 +255,14 @@ export async function buildReadingDayOfLetter(email: string, startsAtMs: number,
 
 /* ── the two send paths (R1: direct sendMail, never a post-drain enqueue) ── */
 
+/** Lane B (block 978,929): at the moment of the send, and only there, the
+ *  copy's links to the site's own /reading become this reader's signed door
+ *  (reading-door.ts). The builders above stay pure and plain, so a preview or
+ *  a test never carries a key. */
+async function withDoor(mail: OutgoingMail): Promise<OutgoingMail> {
+  return { ...mail, html: await readingDoorHtmlFor(mail.to, mail.html) };
+}
+
 const CONFIRM_ONCE_WINDOW_MS = 24 * 3600_000; // R3
 const DAYOF_ONCE_WINDOW_MS = 7 * 24 * 3600_000; // R3
 const EARLIEST_WALL_MINUTES = 2 * 60; // 02:00, in the schedule's own zone
@@ -277,7 +286,7 @@ export async function sendReadingConfirmation(email: string): Promise<ReadingCon
   if (!((await capRemaining()) > 0)) return "skippedCap"; // R4: capacity checked FIRST
   if (!(await isSubscribed(email))) return "skippedUnsubscribed";
   if (!(await onceWithin(`reading-confirm:${email}`, CONFIRM_ONCE_WINDOW_MS))) return "skippedClaimed";
-  await sendMail("news", await buildReadingConfirmationLetter(email));
+  await sendMail("news", await withDoor(await buildReadingConfirmationLetter(email)));
   await markReadingConfirmed(email);
   return "sent";
 }
@@ -297,7 +306,7 @@ export async function sendReadingDayOf(email: string, startsAtMs: number, tz: st
   if (!((await capRemaining()) > 0)) return "skippedCap";
   if (!(await isSubscribed(email))) return "skippedUnsubscribed";
   if (!(await onceWithin(`reading-dayof:${startsAtMs}:${email}`, DAYOF_ONCE_WINDOW_MS))) return "skippedClaimed";
-  await sendMail("news", await buildReadingDayOfLetter(email, startsAtMs, tz));
+  await sendMail("news", await withDoor(await buildReadingDayOfLetter(email, startsAtMs, tz)));
   return "sent";
 }
 

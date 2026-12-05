@@ -1,5 +1,6 @@
 import { sendMail, capRemaining } from "./mail";
 import { unsubscribeUrl, isSubscribed } from "./subscribers";
+import { readingDoorHtmlFor } from "./reading-door";
 
 /**
  * The drip queue (the Admiral's ask): blasts never fire at once. Publish
@@ -35,6 +36,11 @@ export interface QueuedMail {
    *  untimed test copy and for every other queue user (the cart/day-two drips) —
    *  those never touch `letters:send:*` at all. */
   sendId?: string;
+  /** Lane B (block 978,929): this copy's links to the site's own /reading
+   *  become the reader's signed door AT SEND TIME (reading-door.ts), so the
+   *  queued html stays inert, plain links, never a live key. Set by the
+   *  list send only. A test copy, timed or not, never carries it. */
+  readingDoor?: true;
 }
 
 function restEnv(): { url: string; token: string } | null {
@@ -377,7 +383,9 @@ export async function tick(): Promise<TickResult> {
     }
     try {
       const unsub = unsubscribeUrl(item.to);
-      await sendMail("news", { to: item.to, subject: item.subject, html: item.html, unsubscribeUrl: unsub });
+      // Lane B: the reading door is added here, as the copy leaves, never at enqueue
+      const html = item.readingDoor ? await readingDoorHtmlFor(item.to, item.html) : item.html;
+      await sendMail("news", { to: item.to, subject: item.subject, html, unsubscribeUrl: unsub });
       sent++;
       budget--;
       await bumpSendOutcome(item.sendId, "sent");
