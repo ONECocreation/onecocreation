@@ -105,7 +105,9 @@ export default async function Home() {
             meeting, 0018.05.11) — after the packages and the affirmations */}
         <Services />
         <Donations />
-        <FreeMeditation />
+        {/* lane/oc-meditation-member (block 978,929): a signed-in member
+            sees Love's line and the download instead of the email box */}
+        <FreeMeditation member={!!session} />
         <Contact />
       </main>
       <SiteFooter />

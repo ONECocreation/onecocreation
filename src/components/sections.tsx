@@ -12,6 +12,7 @@ import { tierRailsOn } from "@/lib/tier-offer";
 import { liveAdapter, ensureSquareVault } from "@/lib/payments";
 import { DEFAULT_READING_SCHEDULE, validateReadingSchedule, type ReadingSchedule } from "@/lib/reading-schedule";
 import SubscribeForm from "./SubscribeForm";
+import MeditationSignup from "./MeditationSignup";
 import type { JarKey } from "./TipJar";
 import WildDoors from "./WildDoors";
 import HomeReadingDoor from "./reading/HomeReadingDoor";
@@ -635,8 +636,11 @@ export async function Donations() {
 
 /** `heading={false}` (the /meditation page, block 976,027): the page's top
  *  (kit PageHero) already says the kicker and heading, so the section opens
- *  on the words. The home page calls it bare and is unchanged. */
-export function FreeMeditation({ heading = true }: { heading?: boolean } = {}) {
+ *  on the words. The home page calls it bare and is unchanged.
+ *  `member` (lane/oc-meditation-member, block 978,929): the page's own
+ *  server-side session read; a signed-in member sees Love's line and the
+ *  download instead of the email box (MeditationSignup.tsx). */
+export function FreeMeditation({ heading = true, member = false }: { heading?: boolean; member?: boolean } = {}) {
   return (
     <section id="free">
       <div className="wrap">
@@ -647,7 +651,7 @@ export function FreeMeditation({ heading = true }: { heading?: boolean } = {}) {
             {heading && <h2 className="sec-h">A Free Meditation, With Love</h2>}
             <p style={{ color: "var(--ink-body)", fontSize: "1.02rem" }}>Join the newsletter and receive <strong style={{ color: "var(--rose)" }}>&ldquo;Unzip Into the New You&rdquo;</strong> — a free guided meditation, plus a weekly note of inspiration.</p>
             <p style={{ fontSize: ".85rem", color: "var(--muted)", margin: "0 0 26px" }}>Delivered straight to your inbox — on the house, from our 💞 to yours.</p>
-            <SubscribeForm source="meditation" />
+            <MeditationSignup member={member} />
           </div>
         </div>
       </div>

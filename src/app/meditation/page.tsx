@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { sessionsFromCookieHeader } from "@/lib/member-auth";
 import type { Data } from "@puckeditor/core";
 import { Render } from "@puckeditor/core";
 import "@puckeditor/core/no-external.css";
@@ -47,7 +49,11 @@ export default async function MeditationPage() {
   /* the house top (galaxy, block 976,027): the section's own kicker and
      heading move up into it; the section below opens on her words. No
      glyph line here (block 976,030), as on /replays: the short top keeps
-     the email box in a phone's first screen, as on main. */
+     the email box in a phone's first screen, as on main.
+     lane/oc-meditation-member (block 978,929): the home page's own session
+     read (page.tsx, raw cookie header), so a signed-in member gets Love's
+     line and the download server-rendered, with no swap after load. */
+  const member = sessionsFromCookieHeader((await headers()).get("cookie")).length > 0;
   return (
     <>
       <SiteHeader />
@@ -56,7 +62,7 @@ export default async function MeditationPage() {
           kicker="Be in the Know"
           lines={[{ t: "A FREE MEDITATION" }, { t: "WITH LOVE", tone: "teal" }]}
         />
-        <FreeMeditation heading={false} />
+        <FreeMeditation heading={false} member={member} />
       </main>
       <SiteFooter />
     </>

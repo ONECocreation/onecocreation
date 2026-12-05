@@ -58,8 +58,10 @@ describe("the galaxy top (kit PageHero) on the ten pages (/replays held, block 9
     for (const p of ["src/app/store/meditations/page.tsx", "src/app/store/memberships/page.tsx"]) {
       expect(await read(p), p).toMatch(/heading=\{false\}/);
     }
-    expect(await read("src/app/meditation/page.tsx")).toMatch(/<FreeMeditation heading=\{false\} \/>/);
-    // the home page still calls the section bare, heading and all
-    expect(await read("src/app/page.tsx")).toMatch(/<FreeMeditation \/>/);
+    /* block 978,929 (lane/oc-meditation-member): both calls also pass the
+       page's own session read as `member`; the heading rule is unchanged */
+    expect(await read("src/app/meditation/page.tsx")).toMatch(/<FreeMeditation heading=\{false\} member=\{member\} \/>/);
+    // the home page still calls the section with no heading prop, heading and all
+    expect(await read("src/app/page.tsx")).toMatch(/<FreeMeditation member=\{!!session\} \/>/);
   });
 });
