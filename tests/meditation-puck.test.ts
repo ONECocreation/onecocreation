@@ -9,6 +9,10 @@ import { isolateCwd } from "./helpers/isolate-cwd";
    any path.join(process.cwd(), …) constant — its own docblock) */
 const cwd = isolateCwd("oc-meditation-puck-295-");
 
+/* block 978,929 (lane/oc-meditation-member): the hand-built branch reads
+   the session cookie now; a visitor with no cookie (the house mock) */
+vi.mock("next/headers", () => ({ headers: async () => ({ get: () => null }) }));
+
 /**
  * TASK-295 wave A pair 1 (0018.06.25 a₿) — /meditation READS ITS SEED: Puck
  * first, today's FreeMeditation section as the fallback (the
