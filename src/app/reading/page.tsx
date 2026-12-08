@@ -29,6 +29,7 @@ import { STAGE2_FLOOR_NAME, STAGE2_MIN_TIER } from "@/lib/stage2-access";
 import { tierForSubject } from "@/lib/member-tier";
 import { tierSatisfies, type Tier } from "@/lib/entitlement";
 import { defaultReadingPart, parseReadingPart, type PartDoorInfo, type ReadingPart } from "@/lib/reading-parts";
+import { QA_QUESTIONS_PATH, ASK_A_QUESTION, ASK_A_QUESTION_LINE } from "@/lib/qa-ask";
 
 /**
  * TASK-391 (block 968,088) + TASK-438 (block 968,222; HOLD LIFTED block
@@ -554,6 +555,18 @@ export default async function ReadingPage({
                   <div className="kit-btn-row">
                     <a className="kit-btn kit-btn-main kit-btn-sm" href="#stage">
                       Back to the reading
+                    </a>
+                  </div>
+                  {/* Love's marks (block 979,231): restore the Ask a question
+                      button. T-640 R2 (desk card 972830, ruled C "Both", never
+                      built), with pac's pin on that set: "break up the 2
+                      buttons. add something for add intuitive q&a question" -
+                      so it stands apart, under its own Intuitive Q&A line.
+                      Always shown; the box needs no account. */}
+                  <p className="kit-body">{ASK_A_QUESTION_LINE}</p>
+                  <div className="kit-btn-row">
+                    <a className="kit-btn kit-btn-second kit-btn-sm" href={QA_QUESTIONS_PATH}>
+                      {ASK_A_QUESTION}
                     </a>
                   </div>
                 </div>

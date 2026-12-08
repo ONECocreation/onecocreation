@@ -8,6 +8,7 @@ import type { EncoreFloorDoor, QaDoor } from "@/lib/reading-day-doors";
 import ReadingDayUnlockButton from "./ReadingDayUnlockButton";
 import ReadingPartSelectLink from "./ReadingPartSelectLink";
 import ReadingDayOpenNotice from "./ReadingDayOpenNotice";
+import { QA_QUESTIONS_PATH, ASK_A_QUESTION } from "@/lib/qa-ask";
 
 /**
  * THE READING DAY BRICK (TASK-467, block 968,561; TASK-469, block
@@ -297,7 +298,11 @@ export default function ReadingDayBody({
               </em>
             )}
           </span>
-          <span className="kit-rows-end">
+          {/* Love's marks (block 979,231; T-640 R1, ruled C "Both" at desk
+              card 972830 and never built): the Q&A row carries a second
+              button, Ask a question, opening the question box. Same
+              kit-btn-sm, stacked under Join/Unlock (kitx-day-stack). */}
+          <span className="kit-rows-end kitx-day-stack">
             {qaEntitled ? (
               /* TASK-473 (course change, block 968,624): picks Part 4 for
                  the top screen, which mounts the room IN PLACE there
@@ -310,6 +315,9 @@ export default function ReadingDayBody({
                 part={signedIn ? 4 : undefined}
               />
             )}
+            <Link className="kit-btn kit-btn-second kit-btn-sm" href={QA_QUESTIONS_PATH}>
+              {ASK_A_QUESTION}
+            </Link>
           </span>
         </li>
         )}
