@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import type { ReactElement } from "react";
-import { COLLABORATIONS_HREF, COLLABORATIONS_SUBS, DOTERRA_TAB_LABEL, DOTERRA_URL, PLACEHOLDER_NAV_HREFS } from "@/lib/collab-tabs";
+import { COLLABORATIONS_HREF, COLLABORATIONS_SUBS, DOTERRA_TAB_LABEL, DOTERRA_URL, PLACEHOLDER_NAV_HREFS, doterraLink, isRealDoterraLink } from "@/lib/collab-tabs";
+import { QR_QUIET_ZONE, qrDrawing } from "@/lib/doterra-qr";
+import { encode } from "uqr";
+
+/** Love's real doTERRA link (her referral link, enroller ID 18891759). */
+const LOVE_DOTERRA_LINK = "https://referral.doterra.me/18891759";
 
 /**
  * TASK-137 (0018.06.17 a₿) — the menu Love can shape. Pins:
@@ -496,12 +501,59 @@ describe("TASK-637 — the Collaborations + doTERRA tabs in the default menu", (
     expect(collab?.subs?.every((s) => !("subs" in s))).toBe(true);
   });
 
-  it("the doTERRA tab is a leaf riding the placeholder link, label case exactly as Love wrote it", () => {
+  it("the doTERRA tab is a leaf riding Love's real link, label case exactly as Love wrote it", () => {
     const dot = buildDefaultMenu(defaultSiteConfig()).find((m) => m.label === DOTERRA_TAB_LABEL);
     expect(DOTERRA_TAB_LABEL).toBe("doTERRA");
     expect(dot).toBeTruthy();
     expect(dot?.subs).toBeUndefined();
     expect(dot?.href).toBe(DOTERRA_URL);
+    expect(DOTERRA_URL).toBe(LOVE_DOTERRA_LINK);
+  });
+
+  it("the stand-in doterra.com home page is never a real link — no fallback to it", () => {
+    expect(isRealDoterraLink(LOVE_DOTERRA_LINK)).toBe(true);
+    for (const standIn of ["https://www.doterra.com/", "https://www.doterra.com", "https://doterra.com/", "https://WWW.doTERRA.com/"]) {
+      expect(isRealDoterraLink(standIn)).toBe(false);
+    }
+    // not https, not a URL, nothing at all
+    for (const bad of ["http://referral.doterra.me/18891759", "/doterra", "not a url", "", null, undefined]) {
+      expect(isRealDoterraLink(bad)).toBe(false);
+    }
+    // a deep doterra.com page (e.g. the referral page the link lands on) is real
+    expect(isRealDoterraLink("https://www.doterra.com/US/en/customer-referral?OwnerID=18891759&Program=f3438")).toBe(true);
+  });
+
+  it("the pop-up's link: the tab's own real href wins; a stand-in or empty href falls back to Love's link, never to doterra.com", () => {
+    expect(doterraLink("https://referral.doterra.me/12345")).toBe("https://referral.doterra.me/12345");
+    expect(doterraLink("https://www.doterra.com/")).toBe(LOVE_DOTERRA_LINK);
+    expect(doterraLink(undefined)).toBe(LOVE_DOTERRA_LINK);
+    expect(doterraLink("/doterra")).toBe(LOVE_DOTERRA_LINK);
+  });
+
+  it("the scan code is drawn from the link itself: every module of the QR for Love's link, quiet zone around it", () => {
+    const { size, path } = qrDrawing(LOVE_DOTERRA_LINK);
+    const want = encode(LOVE_DOTERRA_LINK, { ecc: "M", border: QR_QUIET_ZONE });
+    expect(size).toBe(want.size);
+    const drawn = new Set([...path.matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map((m) => `${m[1]},${m[2]}`));
+    const dark = new Set<string>();
+    want.data.forEach((row, y) => row.forEach((on, x) => { if (on) dark.add(`${x},${y}`); }));
+    expect(drawn).toEqual(dark);
+    // the quiet zone stays paper: nothing drawn in the outer 4 modules
+    for (const k of drawn) {
+      const [x, y] = k.split(",").map(Number);
+      expect(x >= QR_QUIET_ZONE && y >= QR_QUIET_ZONE && x < size - QR_QUIET_ZONE && y < size - QR_QUIET_ZONE).toBe(true);
+    }
+    // a different link draws a different code
+    expect(qrDrawing("https://referral.doterra.me/1").path).not.toBe(path);
+  });
+
+  it("the pop-up source carries the real code and no placeholder line", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("../src/components/NavMenu.tsx", import.meta.url), "utf8");
+    expect(src).not.toMatch(/placeholder: the scan code/i);
+    expect(src).not.toMatch(/Placeholder scan code/);
+    expect(src).toContain("qrDrawing(doterraHref)");
+    expect(src).toContain("Open the doTERRA site");
   });
 
   it("the placeholder hrefs ride PLACEHOLDER_NAV_HREFS — the nav never prefetches a page that doesn't exist yet", () => {
@@ -527,7 +579,7 @@ describe("TASK-637 — the Collaborations + doTERRA tabs in the default menu", (
             id: COLLABORATIONS_HREF, label: "Collaborations", href: COLLABORATIONS_HREF,
             children: COLLABORATIONS_SUBS.map((s) => ({ id: s.href, label: s.label, href: s.href })),
           },
-          { id: DOTERRA_URL, label: "doTERRA", href: DOTERRA_URL },
+          { id: LOVE_DOTERRA_LINK, label: "doTERRA", href: LOVE_DOTERRA_LINK },
         ],
       },
     });

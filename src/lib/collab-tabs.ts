@@ -10,9 +10,12 @@
  * LOVE'S SEAM — the placeholders she replaces live HERE, in this one file,
  * no code dive:
  *
- *  · DOTERRA_URL — her personal doTERRA link. The pop-up's "Open the
- *    doTERRA site" button sails here; the scan code in the pop-up is a
- *    drawn placeholder square until she gives the real code.
+ *  · DOTERRA_URL — her personal doTERRA link (given: her referral link,
+ *    enroller ID 18891759). The pop-up's "Open the doTERRA site" button
+ *    sails here, and the pop-up's scan code is DRAWN FROM this same link
+ *    (src/lib/doterra-qr.ts), so changing the link changes the code too.
+ *    Set it to null and the doTERRA tab leaves the built-in menu — there
+ *    is no stand-in fallback to the doterra.com home page.
  *  · COLLABORATIONS_SUBS — the drop menu's rows, in her list's order. The
  *    /collaborations/* paths are placeholders until those pages exist; the
  *    map row's URL is a stand-in for the map link she gives.
@@ -32,8 +35,35 @@
     renamed on the board to something else becomes a plain link again. */
 export const DOTERRA_TAB_LABEL = "doTERRA";
 
-/** PLACEHOLDER — Love's personal doTERRA link replaces this. */
-export const DOTERRA_URL = "https://www.doterra.com/";
+/** Love's personal doTERRA link (her referral link; it redirects to
+    doterra.com's customer-referral page with OwnerID=18891759). null =
+    no link given, so no doTERRA tab and no pop-up. */
+export const DOTERRA_URL: string | null = "https://referral.doterra.me/18891759";
+
+/** True only for a link that is really Love's: an https URL that is NOT
+    the bare doterra.com home page the tab used to ride as a stand-in. */
+export function isRealDoterraLink(href: string | null | undefined): href is string {
+  if (!href) return false;
+  let u: URL;
+  try {
+    u = new URL(href);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== "https:") return false;
+  const host = u.hostname.toLowerCase();
+  const standIn = (host === "doterra.com" || host === "www.doterra.com") && (u.pathname === "/" || u.pathname === "") && !u.search;
+  return !standIn;
+}
+
+/** The link the doTERRA pop-up opens and draws its scan code from: the
+    tab's own href when that is a real link (so a link Love sets on
+    /a/site/menu wins), else DOTERRA_URL when that is real, else null —
+    and null means no pop-up at all, never a stand-in. */
+export function doterraLink(tabHref?: string | null): string | null {
+  if (isRealDoterraLink(tabHref)) return tabHref;
+  return isRealDoterraLink(DOTERRA_URL) ? DOTERRA_URL : null;
+}
 
 export interface CollabSub {
   label: string;
