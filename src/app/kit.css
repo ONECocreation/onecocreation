@@ -1215,7 +1215,7 @@
 .kitx-class-page-when{display:block;margin-top:6px;color:var(--rose);font-weight:700}
 .kitx-class-file-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .kitx-class-file-list a{display:inline-flex;align-items:center;gap:8px;min-height:40px;color:var(--ink-strong)}
-.kitx-class-notes{white-space:pre-line}
+.kitx-class-page .kitx-class-notes{white-space:pre-line;text-align:left}
 .kitx-desk-classes{display:flex;flex-direction:column;gap:14px}
 .kitx-desk-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .kitx-desk-row .kit-field-input{flex:1 1 180px;min-width:0}
