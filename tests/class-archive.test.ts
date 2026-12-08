@@ -243,7 +243,7 @@ describe("the replay letter's draft words (Love's to edit)", () => {
     startsAtMs: at("2026-12-11T01:00:00Z"),
     tz: DENVER,
     description: "A gentle hour.",
-    heroUrl: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+    heroUrl: "/images/reading-love-cover.jpg",
     signOff: "Smiles\n Love",
   });
   it("subject: Missed it? Watch the replay: <title>, with no bar that could split a directive", () => {
@@ -260,6 +260,9 @@ describe("the replay letter's draft words (Love's to edit)", () => {
     const html = letterHtml(words.body, { unsubscribeUrl: "https://site.example.invalid/api/unsubscribe" });
     expect(html).toContain("Watch the replay");
     expect(html).toMatch(/#C56E8B|E7B2C3/i);
+    // the hero is a picture, never the literal directive line
+    expect(html).not.toContain("!hero:");
+    expect(html).toMatch(/<img src="[^"]*\/images\/reading-love-cover\.jpg"/);
   });
   it("one letter key per class, a valid slug", () => {
     expect(replayLetterKey("heart-field", "2026-12-10-opening-the-heart")).toMatch(/^[a-z0-9-]+$/);

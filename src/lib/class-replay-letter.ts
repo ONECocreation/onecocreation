@@ -43,9 +43,10 @@ import { setLetterState, slugOf } from "@/lib/class-archive";
  */
 
 /* Love's own cover, the replays catch-up letter's hero too. (YouTube's
-   4:3 poster frame letterboxes a 16:9 video with black bars in mail.) */
+   4:3 poster frame letterboxes a 16:9 video with black bars in mail.) A
+   site path: the mail shell makes it absolute (lib/mail.ts abs()). */
 export function replayHeroUrl(): string {
-  return `${siteBase()}${READING_COVER_SRC}`;
+  return READING_COVER_SRC;
 }
 
 export function draftWords(cls: ClassRecord, room: MatrixRoom): { subject: string; body: string } {
