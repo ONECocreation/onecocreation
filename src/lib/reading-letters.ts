@@ -138,7 +138,7 @@ export function readingConfirmationLetter(email: string): OutgoingMail {
     subject: "You're on the list for the reading",
     html: brandShell(
       `<p>Welcome, beautiful soul — you're on the list for the reading.</p>
-       ${stageDoorHtml("Open the Stage")}
+       ${stageDoorHtml("Open the Playground")}
        <p>With love,<br/>One Cocreation</p>`,
       { unsubscribeUrl: unsub },
     ),

@@ -89,9 +89,9 @@ export async function sendReadWithLoveLetter(email: string): Promise<void> {
           ${words}</a></p>`;
   const roomLine = roomUrl
     ? onStage
-      ? `${pill(roomUrl, "Join the reading on the stage")}
-       <p>The reading plays on the site&apos;s own stage — sign in with this
-       same email when you arrive, settle in, and the stage lights the moment
+      ? `${pill(roomUrl, "Join the reading in the Playground")}
+       <p>The reading plays in the site&apos;s own Playground — sign in with this
+       same email when you arrive, settle in, and the Playground lights the moment
        I begin.</p>`
       : `${pill(roomUrl, "Join the reading in Love&apos;s room")}
        <p>The room is ours — when you arrive, settle in and wait for me:

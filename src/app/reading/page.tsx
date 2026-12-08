@@ -111,7 +111,7 @@ import { defaultReadingPart, parseReadingPart, type PartDoorInfo, type ReadingPa
 
 export const metadata: Metadata = {
   title: "Read with Love — One Cocreation",
-  description: "Join Love's weekly live book reading — the day, the countdown, and the stage itself.",
+  description: "Join Love's weekly live book reading — the day, the countdown, and the Playground itself.",
 };
 
 export const dynamic = "force-dynamic";
