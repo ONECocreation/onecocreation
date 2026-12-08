@@ -364,13 +364,17 @@ describe("the design-drift theme contract — kit.css carries exactly the RULED 
        rules) - kit.css, tokens only.
        Block 979,231 (pac: sort and filter the People room) adds one stem,
        kitx-people (the /a/people table, its filters and sort arrows) -
-       kit.css, tokens only. */
+       kit.css, tokens only.
+       Love's marks (block 979,231; T-640 R1, ruled C at desk card 972830)
+       add one stem: kitx-day (the -stack end cell of the reading day's Q&A
+       row, Join/Unlock over Ask a question) - kit.css, layout only. */
     expect(unique).toEqual(
       [
         ".kitx-actions",
         ".kitx-balanced",
         ".kitx-block",
         ".kitx-chip",
+        ".kitx-day",
         ".kitx-even",
         ".kitx-flow",
         ".kitx-form",

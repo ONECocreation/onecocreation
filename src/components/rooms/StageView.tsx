@@ -13,7 +13,7 @@ import JitsiRoom from "../booking/JitsiRoom";
 import LiveRoomBridge from "../live/LiveRoomBridge";
 import { useLiveRooms, type LiveRoomIdentity } from "../live/LiveRoomContext";
 import { stage1WatchTarget } from "../reading/ReadingStage";
-import { READING_ROOM_SLUG, PLAYGROUND_ROOM_SLUG } from "@/lib/reading-room";
+import { READING_ROOM_SLUG, PLAYGROUND_ROOM_SLUG, stageIsThePlayground } from "@/lib/reading-room";
 import type { MaterialItem } from "@/lib/class-materials";
 import type { RoomPin } from "@/lib/room-pins";
 import type { RoomGate } from "@/lib/room-access";
@@ -349,7 +349,7 @@ export default function StageView({
               />
             </div>
           ) : (
-            <RoomVideoSlot live={live} roomTitle={title} jitsiDomain={jitsiDomain} liveRoom={liveRoom} door={door} doorPackage={doorPackage} rail={rail} vdoHost={vdoHost} studioRoom={studioRoom} roomKey={roomKey} roster={roster} onCameraMxids={onCameraMxids} stageMxids={stageMxids} cameraDoor={cameraDoor} fullScene={fullScene} fullSceneShowTitle={fullSceneShowTitle} fullSceneStartsAt={fullSceneStartsAt} fullSceneAfterHoursLine={fullSceneAfterHoursLine} />
+            <RoomVideoSlot live={live} roomTitle={title} stageWord={stageIsThePlayground(slug) ? "The Playground" : undefined} jitsiDomain={jitsiDomain} liveRoom={liveRoom} door={door} doorPackage={doorPackage} rail={rail} vdoHost={vdoHost} studioRoom={studioRoom} roomKey={roomKey} roster={roster} onCameraMxids={onCameraMxids} stageMxids={stageMxids} cameraDoor={cameraDoor} fullScene={fullScene} fullSceneShowTitle={fullSceneShowTitle} fullSceneStartsAt={fullSceneStartsAt} fullSceneAfterHoursLine={fullSceneAfterHoursLine} />
           )}
         </div>
         <AfterHoursDoor afterHours={afterHours ?? null} signedIn={signedIn} viewerTier={viewerTier} />

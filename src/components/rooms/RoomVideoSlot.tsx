@@ -147,12 +147,12 @@ import type { StudioSceneId } from "@/lib/studio/scenes";
  *  or the lookup simply hasn't answered yet) stays null — no picture, no
  *  guess, the house initial tile stands. */
 /** The live line, said once: two lines at every width, no dash (TASK-548). */
-function LiveLine({ roomTitle }: { roomTitle: string }) {
+function LiveLine({ roomTitle, stageWord }: { roomTitle: string; stageWord: string }) {
   return (
     <>
       Love is live in {roomTitle} now.
       <br />
-      The stage is lit.
+      {stageWord} is lit.
     </>
   );
 }
@@ -244,6 +244,7 @@ export default function RoomVideoSlot({
   fullSceneShowTitle,
   fullSceneStartsAt,
   fullSceneAfterHoursLine,
+  stageWord = "The stage",
 }: {
   live: boolean;
   roomTitle: string;
@@ -308,6 +309,11 @@ export default function RoomVideoSlot({
   fullSceneStartsAt?: string;
   /** TASK-251: the "thank you" scene's after-hours line — "" = omitted. */
   fullSceneAfterHoursLine?: string;
+  /** Love's marks (block 979,231): what the stage is called in the two
+   *  visitor lines below. StageView passes "The Playground" on the Heart
+   *  Field and the Playground rooms (reading-room.ts's
+   *  stageIsThePlayground); every other room keeps "The stage". */
+  stageWord?: string;
 }) {
   const canEmbed = live && !!jitsiDomain && !!liveRoom;
   /* the room's own slug, derived from the registry by title (the title
@@ -426,7 +432,7 @@ export default function RoomVideoSlot({
             </div>
           )}
           <p style={{ margin: "0 0 12px", color: "var(--ink-body)", fontSize: ".9rem" }}>
-            <LiveLine roomTitle={roomTitle} />
+            <LiveLine roomTitle={roomTitle} stageWord={stageWord} />
           </p>
           {/* TASK-260: the pill stops lying — never a door back to the page
               you're already on. See `selfLink`'s note above. */}
@@ -442,7 +448,7 @@ export default function RoomVideoSlot({
             <JitsiRoom domain={jitsiDomain!} room={liveRoom!} displayName={displayName} height="100%" />
           </div>
           <p style={{ margin: "0 0 12px", color: "var(--ink-body)", fontSize: ".9rem" }}>
-            <LiveLine roomTitle={roomTitle} />
+            <LiveLine roomTitle={roomTitle} stageWord={stageWord} />
           </p>
           {!selfLink && (
             <Link href={joinHref} className="btn btn-gold" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
@@ -455,7 +461,7 @@ export default function RoomVideoSlot({
           {live ? (
             <div>
               <p style={{ margin: "0 0 12px", color: "var(--ink-body)", fontSize: ".9rem" }}>
-                <LiveLine roomTitle={roomTitle} />
+                <LiveLine roomTitle={roomTitle} stageWord={stageWord} />
               </p>
               {!selfLink && (
                 <Link href={joinHref} className="btn btn-gold" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
@@ -465,7 +471,7 @@ export default function RoomVideoSlot({
             </div>
           ) : (
             <p style={{ margin: 0, color: "var(--muted)", fontSize: ".86rem", maxWidth: 340 }}>
-              The stage is dark until this room goes live — the door lights right here when it does.
+              {stageWord} is dark until this room goes live — the door lights right here when it does.
             </p>
           )}
         </div>

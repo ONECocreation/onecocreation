@@ -16,6 +16,7 @@ import MeditationSignup from "./MeditationSignup";
 import type { JarKey } from "./TipJar";
 import WildDoors from "./WildDoors";
 import HomeReadingDoor from "./reading/HomeReadingDoor";
+import { QA_QUESTIONS_PATH, ASK_A_QUESTION } from "@/lib/qa-ask";
 import LightCode from "./LightCode";
 import { cartridge } from "@/brand/cartridge";
 import CosmicSky from "./CosmicSky";
@@ -171,6 +172,12 @@ export function Hero({ reading = DEFAULT_READING_SCHEDULE }: { session?: Visitor
               </div>
             </>
           )}
+          {/* Love's marks (block 979,231): the Ask a question door, under
+              the reading unit and apart from its rose button (pac's T-640
+              pin: "break up the 2 buttons"), the house ghost like the
+              meditation door below. Every visitor: the box needs no
+              account (src/lib/qa-ask.ts). */}
+          <Link className="btn btn-ghost" href={QA_QUESTIONS_PATH}>{ASK_A_QUESTION}</Link>
           {/* TASK-547 (Admiral, live reading day): the reading unit (words
               above, button, book picture below) comes FIRST; the meditation
               door follows it. Same classes, same gap, no copy change. */}

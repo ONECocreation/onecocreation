@@ -1,4 +1,4 @@
-import { sendMail, capRemaining, onceWithin, brandShell, type OutgoingMail } from "@/lib/mail";
+import { sendMail, capRemaining, onceWithin, brandShell, letterButton, type OutgoingMail } from "@/lib/mail";
 import { siteBase, unsubscribeUrl, isSubscribed, listSubscribersByTag, listActiveSubscribers, markReadingConfirmed } from "@/lib/subscribers";
 import { getSiteConfig } from "@/lib/site-config";
 import { nextReading, DEFAULT_READING_SCHEDULE, type ReadingSchedule } from "@/lib/reading-schedule";
@@ -117,8 +117,10 @@ function zonedWallClockMinutes(instantMs: number, tz: string): number {
 
 /* ── the Stage door (R6: the /reading page itself, always) ────────────── */
 
+/* Love's marks (block 979,231): the site's pink gradient (mail.ts's
+   letterButton), the same button the join reminder wears */
 function readingPill(href: string, words: string): string {
-  return `<p style="margin:22px 0;"><a href="${esc(href)}" style="background:#b4862b;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;">${words}</a></p>`;
+  return letterButton(esc(href), words);
 }
 
 /** The Stage link both letters share: the public `/reading` page, ALWAYS
@@ -138,7 +140,7 @@ export function readingConfirmationLetter(email: string): OutgoingMail {
     subject: "You're on the list for the reading",
     html: brandShell(
       `<p>Welcome, beautiful soul — you're on the list for the reading.</p>
-       ${stageDoorHtml("Open the Stage")}
+       ${stageDoorHtml("Open the Playground")}
        <p>With love,<br/>One Cocreation</p>`,
       { unsubscribeUrl: unsub },
     ),

@@ -629,7 +629,7 @@ describe("her composed day-of and confirmation letters, and the built-in ones, c
     expect(preview.html).not.toContain("/reading/door");
   });
 
-  it("confirmation: the built-in 'Open the Stage' button carries the door", async () => {
+  it("confirmation: the built-in 'Open the Playground' button carries the door", async () => {
     const { addSubscriber } = await import("@/lib/subscribers");
     const { sendReadingConfirmation } = await import("@/lib/reading-letters");
     const { setAutoSlotRaw, AUTO_SLOT_BUILTIN } = await import("@/lib/letters");
@@ -638,6 +638,7 @@ describe("her composed day-of and confirmation letters, and the built-in ones, c
     expect(await sendReadingConfirmation("ben@example.com")).toBe("sent");
     const m = sentMail.at(-1)!;
     expect(m.html).toMatch(DOOR_HREF);
+    expect(m.html).toContain("Open the Playground");
   });
 
   it("an operator on the reading list gets a plain link", async () => {

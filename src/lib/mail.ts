@@ -339,6 +339,17 @@ export function pill(href: string, label: string, size: "sm" | "lg" = "sm", vari
     </td></tr></table>`;
 }
 
+/** Love's marks (via pac, block 979,231): "the pill behind the Open the
+ *  reading page button is yellow; it must be the site's pink gradient". The
+ *  reading and join letters' one door button, as its own table-safe block:
+ *  the SAME `cta` paint Love's own composed letters already wear (the rose
+ *  gradient 135deg #E7B2C3 to #C56E8B, a solid #C56E8B bgcolor for Outlook
+ *  and any client that drops gradients, the --rose-btn-ink #2E0E1D ink).
+ *  `href` and `label` arrive already escaped by the caller. */
+export function letterButton(href: string, label: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0;"><tr><td>${pill(href, label, "lg", "cta")}</td></tr></table>`;
+}
+
 /* TASK-214: the card was #ffffff on #f4f0e9 (the second half of the "white
  * ground, wrong color" bug the Admiral saw live) — both now ride the same
  * night the header band already wore (--ground #141021 outer, --mail-panel

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import VantageSwitcher from "./VantageSwitcher";
 import { useRoomVantage } from "./vantage";
-import { PLAYGROUND_ROOM_SLUG } from "@/lib/reading-room";
+import { stageIsThePlayground } from "@/lib/reading-room";
 import LessonPathView from "./LessonPathView";
 import CircleView from "./CircleView";
 import StageView from "./StageView";
@@ -243,8 +243,10 @@ export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDoma
     <div>
       <div className="cls-bar">
         {/* TASK-465 (block 968,561): the Playground room's own Stage tab
-            reads "The Playground" — every other room keeps "Stage". */}
-        <VantageSwitcher stageLabel={slug === PLAYGROUND_ROOM_SLUG ? "The Playground" : undefined} />
+            reads "The Playground" — every other room keeps "Stage".
+            Love's marks (block 979,231): the Heart Field's own Stage tab
+            reads "The Playground" too (stageIsThePlayground). */}
+        <VantageSwitcher stageLabel={stageIsThePlayground(slug) ? "The Playground" : undefined} />
       </div>
 
       {/* TASK-382: the next-reading notice — vantage-independent (shows

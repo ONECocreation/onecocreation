@@ -51,6 +51,15 @@ export const READING_ROOM_PATH: string | null = readingRoom ? roomPath(readingRo
  *  "The Playground" there now). */
 export const PLAYGROUND_ROOM_SLUG = "weekly-reading";
 
+/** Love's marks (via pac, block 979,231): "the Stage" is called "the
+ *  Playground" in the words visitors and members read on the Heart Field
+ *  and reading pages. True for the free reading room (the Heart Field) and
+ *  the Playground room; every other room keeps its plain "Stage" word.
+ *  Words only: the vantage id, the routes and the CSS keep "stage". */
+export function stageIsThePlayground(slug: string | null | undefined): boolean {
+  return !!slug && (slug === READING_ROOM_SLUG || slug === PLAYGROUND_ROOM_SLUG);
+}
+
 /** True iff `pathname` is the reading room's own address — the Admiral's
  *  ruling (block 968,051): arriving at the reading room always opens the
  *  Stage. Null-safe: no free room in the registry → always false. */
