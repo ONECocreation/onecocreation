@@ -793,10 +793,9 @@ button.mgmt-rooms-btn{display:none}
 .doterra-intro{font-size:.95rem;color:var(--muted);margin:0 0 16px;text-wrap:balance}
 .doterra-kicker{margin-bottom:8px}
 .doterra-qr{display:block;margin:0 auto;background:#fff;border-radius:12px;
-  border:1px dashed rgba(120,100,160,.5)}
+  border:1px solid rgba(120,100,160,.35)}
 .doterra-qr .qr-ink{fill:#241f3a}
 .doterra-qr .qr-paper{fill:#fff}
-.doterra-note{font-size:.72rem;color:var(--muted);margin:10px 0 0;text-wrap:balance}
 .doterra-asks{display:flex;flex-direction:column;gap:10px;margin-top:16px}
 .doterra-asks .btn{width:100%}
 
