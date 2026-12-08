@@ -295,8 +295,11 @@ export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDoma
         {/* TASK-465 (block 968,561): the Playground room's own Stage tab
             reads "The Playground" — every other room keeps "Stage".
             Love's marks (block 979,231): the Heart Field's own Stage tab
-            reads "The Playground" too (stageIsThePlayground). */}
-        <VantageSwitcher stageLabel={stageIsThePlayground(slug) ? "The Playground" : undefined} />
+            reads "The Playground" too (stageIsThePlayground).
+            Round 2 (pac's pin on pair 02, 2026-12-08): the TAB says
+            "Playground" (no "The") so the three tabs fit one row on a
+            390 phone; sentences elsewhere keep "The Playground". */}
+        <VantageSwitcher stageLabel={stageIsThePlayground(slug) ? "Playground" : undefined} />
       </div>
 
       {/* TASK-382: the next-reading notice — vantage-independent (shows

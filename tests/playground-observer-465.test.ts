@@ -180,7 +180,7 @@ describe("ClassroomView — mounts the Playground's own Stage label only in week
     const src = await read("src/components/rooms/ClassroomView.tsx");
     /* Love's marks (block 979,231): the Heart Field's tab joins the Playground room's */
     expect(src).toContain('import { stageIsThePlayground } from "@/lib/reading-room"');
-    expect(src).toMatch(/stageLabel=\{stageIsThePlayground\(slug\) \? "The Playground" : undefined\}/);
+    expect(src).toMatch(/stageLabel=\{stageIsThePlayground\(slug\) \? "Playground" : undefined\}/);
   });
 });
 

@@ -129,10 +129,15 @@ export default function RoomHostControls({
         <p className="cl-host__note">{liveElsewhere} is live right now. Going live here moves the live switch to this room.</p>
       )}
       {live && directCallUrl && (
-        <p className="cl-host__note">
-          Your call is on the stage below, with your full toolbar. Sign in as the host inside it when Jitsi asks.{" "}
-          <a href={directCallUrl} target="_blank" rel="noopener noreferrer">Open it in its own tab</a>
-        </p>
+        <>
+          <p className="cl-host__note">
+            Your call is on the stage below, with your full toolbar. Sign in as the host inside it when Jitsi asks.
+          </p>
+          {/* round 2 (pac's pin on pair 14): the link on a line of its own */}
+          <p className="cl-host__tab">
+            <a href={directCallUrl} target="_blank" rel="noopener noreferrer">Open it in its own tab</a>
+          </p>
+        </>
       )}
       {note && <p className="cl-host__note" role="status">{note}</p>}
     </div>

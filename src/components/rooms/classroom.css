@@ -313,3 +313,65 @@
 .cl-host__switch input { width: 18px; height: 18px; accent-color: var(--gold-deep); }
 .cl-host__note { margin-top: 8px; font-size: .82rem; color: var(--muted); }
 .cl-host__note a { color: var(--gold-deep); }
+
+/* ── Heart Field phase 1, round 2 (pac's marks, 2026-12-08) ──────────────
+   Who's here (pair 17): a VERTICAL list that scrolls, the SAME height as
+   the chat box beside it on desktop. The people region opts out of
+   sizing the row (contain: size), so the chat alone sets the row height
+   and the roster stretches to it; its list scrolls inside. On a phone (and
+   with the chat hidden) the card stacks and caps its own height. */
+.cl-presence { padding: 14px 18px; display: flex; flex-direction: column; min-height: 0; }
+.cl-presence__list {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  min-height: 0;
+  max-height: min(44vh, 320px);
+}
+.cl-presence__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  font-size: .88rem;
+  color: var(--ink-body);
+}
+.cl-presence__row:nth-child(odd) { background: var(--glass); }
+.cl-presence__dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ok); }
+.cl-presence__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (min-width: 761px) {
+  .cl-grid-stage:not(.cl-grid-stage--no-chat) > .cl-area-chat,
+  .cl-grid-stage:not(.cl-grid-stage--no-chat) > .cl-area-people { align-self: stretch; }
+  .cl-grid-stage:not(.cl-grid-stage--no-chat) > .cl-area-people { contain: size; display: flex; flex-direction: column; }
+  .cl-grid-stage:not(.cl-grid-stage--no-chat) > .cl-area-people > .cl-presence { flex: 1 1 0; }
+  .cl-grid-stage:not(.cl-grid-stage--no-chat) > .cl-area-people .cl-presence__list { flex: 1 1 0; max-height: none; }
+}
+
+/* Host card (pair 14): the "own tab" link sits on its own line */
+.cl-host__tab { margin-top: 6px; font-size: .82rem; }
+.cl-host__tab a { color: var(--gold-deep); font-weight: 600; }
+
+/* Room tabs on a phone (pac's pin on pair 02): "Playground · Lesson Path ·
+   Events" in ONE row down to a 320 px phone: the row spans the width, the
+   three tabs share it, a touch smaller and tighter than the desktop pills
+   (still ≥ 40 px tall). Measured on the fixture: 320 → 104/105/67 px,
+   360 → 117/118/81 px, all on one line. */
+@media (max-width: 480px) {
+  .cls-bar { justify-content: stretch; }
+  .cls-vantage { flex-wrap: nowrap; width: 100%; }
+  .cls-vantage .btn.btn-sm {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 8px;
+    font-size: .78rem;
+    letter-spacing: .6px;
+    white-space: nowrap;
+  }
+}

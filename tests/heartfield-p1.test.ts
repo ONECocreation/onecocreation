@@ -44,6 +44,9 @@ import { hostLiveBody, memberSharePatch } from "@/components/rooms/RoomHostContr
 import RoomHostControls from "@/components/rooms/RoomHostControls";
 import RoomVideoSlot from "@/components/rooms/RoomVideoSlot";
 import NextEventCard, { eventWhen } from "@/components/rooms/NextEventCard";
+import VantageSwitcher from "@/components/rooms/VantageSwitcher";
+import RoomPresence from "@/components/rooms/RoomPresence";
+import { nextShareOrder, shouldStopMyShare, moderatorIdsFromRoomsInfo, shareStopNote } from "@/lib/share-arbiter";
 
 const src = (p: string) => readFileSync(p, "utf8");
 
@@ -98,19 +101,25 @@ describe("member call settings (item 3, rulings 3–5)", () => {
   });
 });
 
-describe("the per-person show/hide default", () => {
-  it("always shown on phones, auto on desktop, until the person chooses", () => {
-    expect(defaultToolbarPref(390)).toBe("shown");
-    expect(defaultToolbarPref(640)).toBe("shown");
-    expect(defaultToolbarPref(1440)).toBe("auto");
-    expect(toolbarAlwaysVisible(null, 390)).toBe(true);
-    expect(toolbarAlwaysVisible(null, 1440)).toBe(false);
+describe("the per-person show/hide default (round 2, pac's decision 1)", () => {
+  it("ALWAYS SHOWN by default on every device, until the person chooses", () => {
+    for (const w of [320, 390, 640, 641, 1024, 1440, 2560]) {
+      expect(defaultToolbarPref(w)).toBe("shown");
+      expect(toolbarAlwaysVisible(null, w)).toBe(true);
+    }
   });
-  it("a stored choice wins either way; junk reads as no choice", () => {
+  it("a stored choice wins either way; junk reads as no choice (= shown)", () => {
     expect(toolbarAlwaysVisible("auto", 390)).toBe(false);
+    expect(toolbarAlwaysVisible("auto", 1440)).toBe(false);
     expect(toolbarAlwaysVisible("shown", 1440)).toBe(true);
     expect(parseToolbarPref("yes")).toBeNull();
-    expect(toolbarAlwaysVisible("yes", 1440)).toBe(false);
+    expect(toolbarAlwaysVisible("yes", 1440)).toBe(true);
+  });
+  it("the switch's first paint is shown too, and its label never swaps", () => {
+    const t = src("src/components/rooms/CallToolbarToggle.tsx");
+    expect(t).toContain("useSyncExternalStore(subscribe, snapshot, () => true)");
+    expect(t).toContain("<span>Always show the call buttons</span>");
+    expect(t).not.toContain("Call buttons: hide when idle");
   });
 });
 
@@ -210,8 +219,25 @@ describe("access: the call name reaches only a visitor the room admits", () => {
 
 /* ── item 6: the name a room shows ─────────────────────────────────────── */
 
-describe("the display-name rule (item 6): never an email", () => {
-  const EMAILS = ["pac@onecocreation.org", "a.b+c@x.io", " love@example.com ", "pac.at.onecocreation.org"];
+describe("the display-name rule (item 6 + round 2 decision 4): never an email, the front part is fine", () => {
+  const EMAILS = [
+    "pac@onecocreation.org",
+    "a.b+c@x.io",
+    " love@example.com ",
+    "pac.at.onecocreation.org",
+    "pac.at.pacsarcade.org",
+    "pac.at.pacsarcade.dot.org",
+    "PAC@PACSARCADE.ORG",
+  ];
+  /* nothing the room shows may carry an "@", the Matrix ".at." spelling,
+     a spoken ".dot.", or any part of the domain */
+  const clean = (out: string) => {
+    expect(out).not.toContain("@");
+    expect(out.toLowerCase()).not.toContain(".at.");
+    expect(out.toLowerCase()).not.toContain(".dot.");
+    for (const part of ["onecocreation", "pacsarcade", "example", ".org", ".com", ".io", "x.io"]) expect(out.toLowerCase()).not.toContain(part);
+    expect(looksLikeEmail(out)).toBe(false);
+  };
 
   it("recognises an email in either spelling", () => {
     for (const e of EMAILS) expect(looksLikeEmail(e)).toBe(true);
@@ -220,41 +246,56 @@ describe("the display-name rule (item 6): never an email", () => {
     expect(emailLocalPart("pac.at.onecocreation.org")).toBe("pac");
   });
 
-  it("no '@' ever comes out, whatever goes in", () => {
+  it("nothing shown ever carries '@', '.at.', '.dot.' or a domain part, whatever goes in", () => {
     const inputs = [...EMAILS, "", "   ", "@", "x@", "@y", null, undefined, "Firefly", "pac"];
     for (const a of inputs)
       for (const b of inputs) {
-        const out = safeMemberName([a, b], "seed", "pac@onecocreation.org");
-        expect(out).not.toContain("@");
-        expect(out.toLowerCase()).not.toBe("pac");
-        expect(looksLikeEmail(out)).toBe(false);
+        clean(safeMemberName([a, b], "seed", "pac@onecocreation.org"));
+        clean(safeMemberName([a, b], "seed"));
+        clean(chatLabel(a ?? null, "@pac.at.pacsarcade.org:onecocreation.com"));
       }
   });
 
-  it("the chosen name wins; the email's local part is refused; the fallback is a neutral 'Member' tag", () => {
+  it("the chosen name wins (even when it IS the email's front part); else the front part; else 'Member' + tag", () => {
     expect(safeMemberName(["Firefly"], "s", "pac@x.org")).toBe("Firefly");
-    expect(safeMemberName(["pac"], "s", "pac@x.org")).toMatch(/^Member [0-9a-f]{4}$/);
+    expect(safeMemberName(["pac"], "s", "pac@x.org")).toBe("pac");
+    expect(safeMemberName([], "s", "pac@pacsarcade.org")).toBe("pac");
+    expect(safeMemberName(["pac@pacsarcade.org"], "s")).toBe("pac");
+    expect(safeMemberName(["pac.at.pacsarcade.dot.org"], "s")).toBe("pac");
     expect(safeMemberName([], "s")).toBe(placeholderName("s"));
+    expect(safeMemberName(["@"], "s", "@x.org")).toBe(placeholderName("s")); // no front part at all
     expect(placeholderName("s")).toBe(placeholderName("s")); // stable per person
     expect(placeholderName("a")).not.toBe(placeholderName("b"));
   });
 
-  it("chat labels: an email member's mxid or email display name never shows; a key member's tag does", () => {
-    expect(chatLabel("pac@onecocreation.org", "@pac.at.onecocreation.org:onecocreation.com")).toMatch(/^Member [0-9a-f]{4}$/);
-    expect(chatLabel(null, "@pac.at.onecocreation.org:onecocreation.com")).toMatch(/^Member [0-9a-f]{4}$/);
-    expect(chatLabel("pac", "@pac.at.onecocreation.org:onecocreation.com")).toMatch(/^Member /);
+  it("pac's own case: the spelled-out Matrix form shows as just 'pac'", () => {
+    // the old chat/who's-here fell back to the mxid's localpart, which
+    // mxidForSubject spells `pac.at.pacsarcade.org` for pac@pacsarcade.org
+    expect(chatLabel(null, "@pac.at.pacsarcade.org:onecocreation.com")).toBe("pac");
+    expect(chatLabel("pac@pacsarcade.org", "@pac.at.pacsarcade.org:onecocreation.com")).toBe("pac");
+    expect(chatLabel("pac.at.pacsarcade.dot.org", "@pac.at.pacsarcade.org:onecocreation.com")).toBe("pac");
+    expect(chatLabel("", "@pac.at.pacsarcade.org:onecocreation.com")).toBe("pac");
+  });
+
+  it("chat labels: a chosen name shows; an email member's mxid or email display name shows only its front; a key member's tag shows", () => {
+    expect(chatLabel("pac@onecocreation.org", "@pac.at.onecocreation.org:onecocreation.com")).toBe("pac");
+    expect(chatLabel(null, "@pac.at.onecocreation.org:onecocreation.com")).toBe("pac");
+    expect(chatLabel("pac", "@pac.at.onecocreation.org:onecocreation.com")).toBe("pac");
     expect(chatLabel("Firefly", "@pac.at.onecocreation.org:onecocreation.com")).toBe("Firefly");
+    expect(chatLabel(null, "@ana.rivers.at.example.com:onecocreation.com")).toBe("ana.rivers");
     expect(chatLabel(null, "@ada:onecocreation.com")).toBe("ada");
     expect(chatLabel("Ada Lovelace", "@ada:onecocreation.com")).toBe("Ada Lovelace");
   });
 
-  it("the server's room name: profile 'call me' name, else community name, never the email", async () => {
+  it("the server's room name (Matrix name + Jitsi call name): profile 'call me' name, else community name, else the email's front", async () => {
     const read = (p: Record<string, unknown> | null) => async () => p;
     const em = { handle: "pac@onecocreation.org", space: "email" };
     expect(await memberRoomName(em, read({ displayName: "Firefly", accountName: "fire" }))).toBe("Firefly");
     expect(await memberRoomName(em, read({ displayName: "", accountName: "fire" }))).toBe("fire");
-    expect(await memberRoomName(em, read(null))).toMatch(/^Member [0-9a-f]{4}$/);
-    expect(await memberRoomName(em, read({ displayName: "pac@onecocreation.org" }))).not.toContain("@");
+    expect(await memberRoomName(em, read(null))).toBe("pac");
+    expect(await memberRoomName({ handle: "pac@pacsarcade.org", space: "email" }, read(null))).toBe("pac");
+    expect(await memberRoomName(em, read({ displayName: "pac@onecocreation.org" }))).toBe("pac");
+    clean(await memberRoomName(em, read({ displayName: "pac.at.onecocreation.org" })));
     // a name the member TYPED stands, even when it equals their email's first half
     expect(await memberRoomName(em, read({ displayName: "pac" }))).toBe("pac");
     expect(await memberRoomName({ handle: "love@example.com", space: "email" }, read({ displayName: "Love" }))).toBe("Love");
@@ -265,7 +306,8 @@ describe("the display-name rule (item 6): never an email", () => {
     const em = { handle: "pac@onecocreation.org", space: "email" };
     const key = { handle: "ada", space: "onecocreation" };
     expect(displayNameNeedsReplacing("pac@onecocreation.org", "Firefly", em)).toBe(true);
-    expect(displayNameNeedsReplacing("pac", "Member 1a2b", em)).toBe(true);
+    expect(displayNameNeedsReplacing("pac.at.onecocreation.org", "pac", em)).toBe(true);
+    expect(displayNameNeedsReplacing("Member 1a2b", "pac", em)).toBe(true); // round 2: the front part replaces our old stand-in
     expect(displayNameNeedsReplacing("Old Name", "Firefly", em)).toBe(true); // the profile is the source
     expect(displayNameNeedsReplacing("Firefly", "Firefly", em)).toBe(false);
     expect(displayNameNeedsReplacing("pac", "pac", em)).toBe(false); // their own choice
@@ -421,5 +463,83 @@ describe("Love's host controls (item 1)", () => {
   });
   it("only an operator session renders them", () => {
     expect(src("src/components/rooms/StageView.tsx")).toContain('{callView === "host" && (');
+  });
+});
+
+/* ── round 2: pac's marks (2026-12-08) ─────────────────────────────────── */
+
+describe("round 2: one screen share at a time (pac's decision 3)", () => {
+  it("nextShareOrder keeps arrival order: stayers keep their place, newcomers join the end", () => {
+    expect(nextShareOrder([], ["a"])).toEqual(["a"]);
+    expect(nextShareOrder(["a"], ["b", "a"])).toEqual(["a", "b"]);
+    expect(nextShareOrder(["a", "b"], ["b"])).toEqual(["b"]);
+    expect(nextShareOrder(["a", "b"], ["c", "b", "a"])).toEqual(["a", "b", "c"]);
+  });
+  it("Love (a moderator) takes over: a member sharing stops when she shares, whoever was first", () => {
+    expect(shouldStopMyShare({ selfId: "m1", order: ["m1", "love"], moderatorIds: ["love"], selfIsHost: false })).toBe("host");
+    expect(shouldStopMyShare({ selfId: "m1", order: ["love", "m1"], moderatorIds: ["love"], selfIsHost: false })).toBe("host");
+  });
+  it("Love's own page never stops her share", () => {
+    expect(shouldStopMyShare({ selfId: "love", order: ["love", "m1"], moderatorIds: ["love"], selfIsHost: true })).toBeNull();
+    expect(shouldStopMyShare({ selfId: "love", order: ["m1", "love"], moderatorIds: [], selfIsHost: true })).toBeNull();
+  });
+  it("member vs member: the newest share wins, the earlier one stops", () => {
+    expect(shouldStopMyShare({ selfId: "m1", order: ["m1", "m2"], moderatorIds: [], selfIsHost: false })).toBe("newer");
+    expect(shouldStopMyShare({ selfId: "m2", order: ["m1", "m2"], moderatorIds: [], selfIsHost: false })).toBeNull();
+  });
+  it("nothing to do when I'm not sharing, alone, or not yet joined", () => {
+    expect(shouldStopMyShare({ selfId: "m1", order: ["m2"], moderatorIds: [], selfIsHost: false })).toBeNull();
+    expect(shouldStopMyShare({ selfId: "m1", order: ["m1"], moderatorIds: [], selfIsHost: false })).toBeNull();
+    expect(shouldStopMyShare({ selfId: null, order: ["m1", "m2"], moderatorIds: [], selfIsHost: false })).toBeNull();
+  });
+  it("reads moderators out of 9365's getRoomsInfo answer", () => {
+    const info = { rooms: [{ isMainRoom: true, participants: [{ id: "love", role: "moderator" }, { id: "m1", role: "participant" }] }, { isMainRoom: false, participants: [{ id: "b", role: "moderator" }] }] };
+    expect(moderatorIdsFromRoomsInfo(info)).toEqual(["love"]);
+    expect(moderatorIdsFromRoomsInfo(null)).toEqual([]);
+    expect(moderatorIdsFromRoomsInfo({ rooms: "x" })).toEqual([]);
+  });
+  it("our words say what happened, on our page", () => {
+    expect(shareStopNote("host")).toContain("Love is sharing her screen now");
+    expect(shareStopNote("newer")).toContain("One screen at a time");
+  });
+  it("the member embed wires it to the supported 9365 API: the sharing event, roles, and its OWN toggle", () => {
+    const j = src("src/components/booking/JitsiRoom.tsx");
+    expect(j).toContain('a.addListener("contentSharingParticipantsChanged"');
+    expect(j).toContain("a.getRoomsInfo");
+    expect(j).toContain('a.executeCommand?.("toggleShareScreen", { enable: false })');
+    expect(j).toContain('if (callView === "member") {');
+    // never the no-op 9365 path
+    expect(j).not.toContain("muteEveryone");
+    const slot = src("src/components/rooms/RoomVideoSlot.tsx");
+    expect(slot).toContain('onShareStopped={callView === "member" ? (r) => setShareNote(shareStopNote(r)) : undefined}');
+  });
+});
+
+describe("round 2: the layout marks", () => {
+  it("pair 02: the Heart Field's stage TAB says 'Playground' (no 'The'); sentences keep it", () => {
+    const html = renderToStaticMarkup(createElement(VantageSwitcher, { stageLabel: "Playground" } as never));
+    expect(html).toContain(">Playground<");
+    expect(src("src/components/rooms/ClassroomView.tsx")).toContain('stageLabel={stageIsThePlayground(slug) ? "Playground" : undefined}');    // and the tab row holds one line on a phone
+    expect(src("src/components/rooms/classroom.css")).toMatch(/@media \(max-width: 480px\) \{\s*\.cls-bar \{ justify-content: stretch; \}\s*\.cls-vantage \{ flex-wrap: nowrap; width: 100%; \}/);
+  });
+  it("pair 14: 'Open it in its own tab' sits on a line of its own", () => {
+    const html = renderToStaticMarkup(
+      createElement(RoomHostControls, { slug: "heart-field", roomTitle: "The Heart Field", liveElsewhere: null, memberShare: false, directCallUrl: "https://meet.example/x", onChanged: () => {}, live: true }),
+    );
+    expect(html).toMatch(/<p class="cl-host__tab"><a [^>]*>Open it in its own tab<\/a><\/p>/);
+  });
+  it("pair 17: who's here is a vertical list, scrolling, as tall as the chat beside it on desktop", () => {
+    const html = renderToStaticMarkup(
+      createElement(RoomPresence, {
+        roster: { ok: true, joined: { "@a:x": { display_name: "Ana" }, "@b.at.example.com:x": {} }, presence: { "@a:x": { presence: "online" }, "@b.at.example.com:x": { presence: "online" } } } as never,
+      }),
+    );
+    expect(html).toContain('class="cl-presence__list"');
+    expect(html).toContain('class="cl-presence__row"');
+    expect(html).not.toContain("@b");
+    const css = src("src/components/rooms/classroom.css");
+    expect(css).toMatch(/\.cl-presence__list \{[^}]*flex-direction: column;[^}]*overflow-y: auto;/);
+    expect(css).toContain("> .cl-area-people { contain: size; display: flex; flex-direction: column; }");
+    expect(css).toContain("> .cl-area-people { align-self: stretch; }");
   });
 });
