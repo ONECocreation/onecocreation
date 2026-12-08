@@ -673,6 +673,65 @@
   .kitx-theater-card .kitx-thumbs-mini{grid-template-columns:repeat(auto-fill,minmax(108px,1fr))}
 }
 
+/* ── THE CLASS ARCHIVE (pac, 2026-12-08) ──────────────────────────────
+   The room's "Classes" section (RoomClassArchive.tsx), the class page
+   (ClassPage.tsx) and Love's card in /a/studio (ClassesDesk.tsx). Tokens
+   only; the thumbnails and the player reuse the /replays kitx- rules. */
+.kitx-classes{margin:32px 0 8px;display:flex;flex-direction:column;gap:18px}
+.kitx-classes>.kit-h2{margin:0}
+.kitx-class-coming .kicker{margin:0 0 8px}
+.kitx-class-strip{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.kitx-class-next{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:14px;border:1px solid var(--glass-edge);background:var(--glass);color:var(--ink-strong);text-decoration:none;min-height:44px}
+.kitx-class-next:hover{border-color:var(--info)}
+.kitx-class-next:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+.kitx-class-next-when{font-size:.78rem;color:var(--rose);font-weight:700;letter-spacing:.02em}
+.kitx-class-next-title{font-weight:700;line-height:1.3}
+.kitx-class-latest .kicker{margin:0}
+.kitx-class-latest .kit-h2{margin:0}
+.kitx-class-past>.kit-h2{margin:6px 0 10px}
+.kitx-class-month{border:1px solid var(--glass-edge);border-radius:14px;background:var(--glass);margin:0 0 10px;padding:0 14px}
+.kitx-class-month>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;min-height:48px;font-weight:700;color:var(--ink-strong)}
+.kitx-class-month>summary::-webkit-details-marker{display:none}
+.kitx-class-month>summary::after{content:"▸";margin-left:auto;color:var(--info);transition:transform .15s}
+.kitx-class-month[open]>summary::after{transform:rotate(90deg)}
+.kitx-class-month>summary:focus-visible{outline:2px solid var(--info);outline-offset:2px;border-radius:8px}
+.kitx-class-series{padding:4px 0 14px}
+.kitx-class-series .kicker{margin:0 0 8px}
+.kitx-class-when{display:block;margin-top:2px}
+.kitx-class-icons{display:flex;gap:6px;margin-top:4px;font-size:.95rem}
+.kitx-class-page{max-width:1080px}
+.kitx-class-page .card{margin:0 0 18px;max-width:none;width:100%}
+.kitx-class-files .kit-card-body,.kitx-class-notes-card .kit-card-body{text-align:left}
+.kitx-class-series .kitx-thumbs-mini{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+@media (max-width:640px){.kitx-class-series .kitx-thumbs-mini{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kitx-class-page-when{display:block;margin-top:6px;color:var(--rose);font-weight:700}
+.kitx-class-file-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.kitx-class-file-list a{display:inline-flex;align-items:center;gap:8px;min-height:40px;color:var(--ink-strong)}
+.kitx-class-page .kitx-class-notes{white-space:pre-line;text-align:left}
+.kitx-desk-classes{display:flex;flex-direction:column;gap:14px}
+.kitx-desk-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.kitx-desk-row .kit-field-input{flex:1 1 180px;min-width:0}
+.kitx-desk-select{max-width:320px}
+.kitx-desk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.kitx-desk-item{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 14px;border-radius:12px;border:1px solid var(--glass-edge);background:var(--glass)}
+.kitx-desk-item[aria-current="true"]{border:2px solid var(--info)}
+.kitx-desk-item:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+.kitx-desk-item-title{font-weight:700;color:var(--ink-strong)}
+.kitx-desk-tags{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}
+.kitx-desk-form{display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:18px;border:1px solid var(--glass-edge);background:var(--glass)}
+.kitx-desk-form>.kit-h2{margin:0}
+.kitx-desk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.kitx-desk-grid .kit-field,.kitx-desk-wide{max-width:none}
+.kitx-desk-replay{display:flex;flex-direction:column;gap:8px}
+.kitx-desk-preview{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.kitx-desk-preview>.kitx-thumb-pic{width:200px;flex:0 0 auto}
+.kitx-desk-preview>.kit-note{flex:1 1 200px;margin:0}
+.kitx-desk-files{display:flex;flex-direction:column;gap:10px}
+.kitx-desk-letter{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;border:1px dashed var(--info)}
+.kitx-desk-letter-frame{width:100%;min-height:560px;border:1px solid var(--glass-edge);border-radius:12px;background:var(--field-bg)}
+.kitx-desk-confirm{display:flex;align-items:center;gap:8px;font-size:.88rem;color:var(--ink-body)}
+@media (max-width:640px){.kitx-desk-tags{margin-left:0}}
+
 /* ── T-541b: the Square card box's frame (the SDK paints its fields in an
    iframe; the frame wears the field tokens so both themes stay legible) ── */
 .kit-cardbox{background:var(--field-bg);border:1px solid var(--glass-edge);border-radius:12px;padding:12px;min-height:94px;box-sizing:border-box}
@@ -1181,61 +1240,3 @@
 .rec-line{margin:0;padding:8px 16px;border-radius:999px;border:1.5px solid var(--err);color:var(--ink-strong);font-size:.92rem;line-height:1.35}
 .rec-dot{color:var(--err);font-size:1.2em;vertical-align:-.05em;margin-right:.4em}
 .rec-host{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-left:auto}
-/* ── THE CLASS ARCHIVE (pac, 2026-12-08) ──────────────────────────────
-   The room's "Classes" section (RoomClassArchive.tsx), the class page
-   (ClassPage.tsx) and Love's card in /a/studio (ClassesDesk.tsx). Tokens
-   only; the thumbnails and the player reuse the /replays kitx- rules. */
-.kitx-classes{margin:32px 0 8px;display:flex;flex-direction:column;gap:18px}
-.kitx-classes>.kit-h2{margin:0}
-.kitx-class-coming .kicker{margin:0 0 8px}
-.kitx-class-strip{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-.kitx-class-next{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:14px;border:1px solid var(--glass-edge);background:var(--glass);color:var(--ink-strong);text-decoration:none;min-height:44px}
-.kitx-class-next:hover{border-color:var(--info)}
-.kitx-class-next:focus-visible{outline:2px solid var(--info);outline-offset:2px}
-.kitx-class-next-when{font-size:.78rem;color:var(--rose);font-weight:700;letter-spacing:.02em}
-.kitx-class-next-title{font-weight:700;line-height:1.3}
-.kitx-class-latest .kicker{margin:0}
-.kitx-class-latest .kit-h2{margin:0}
-.kitx-class-past>.kit-h2{margin:6px 0 10px}
-.kitx-class-month{border:1px solid var(--glass-edge);border-radius:14px;background:var(--glass);margin:0 0 10px;padding:0 14px}
-.kitx-class-month>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;min-height:48px;font-weight:700;color:var(--ink-strong)}
-.kitx-class-month>summary::-webkit-details-marker{display:none}
-.kitx-class-month>summary::after{content:"▸";margin-left:auto;color:var(--info);transition:transform .15s}
-.kitx-class-month[open]>summary::after{transform:rotate(90deg)}
-.kitx-class-month>summary:focus-visible{outline:2px solid var(--info);outline-offset:2px;border-radius:8px}
-.kitx-class-series{padding:4px 0 14px}
-.kitx-class-series .kicker{margin:0 0 8px}
-.kitx-class-when{display:block;margin-top:2px}
-.kitx-class-icons{display:flex;gap:6px;margin-top:4px;font-size:.95rem}
-.kitx-class-page{max-width:1080px}
-.kitx-class-page .card{margin:0 0 18px;max-width:none;width:100%}
-.kitx-class-files .kit-card-body,.kitx-class-notes-card .kit-card-body{text-align:left}
-.kitx-class-series .kitx-thumbs-mini{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
-@media (max-width:640px){.kitx-class-series .kitx-thumbs-mini{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.kitx-class-page-when{display:block;margin-top:6px;color:var(--rose);font-weight:700}
-.kitx-class-file-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.kitx-class-file-list a{display:inline-flex;align-items:center;gap:8px;min-height:40px;color:var(--ink-strong)}
-.kitx-class-page .kitx-class-notes{white-space:pre-line;text-align:left}
-.kitx-desk-classes{display:flex;flex-direction:column;gap:14px}
-.kitx-desk-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.kitx-desk-row .kit-field-input{flex:1 1 180px;min-width:0}
-.kitx-desk-select{max-width:320px}
-.kitx-desk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.kitx-desk-item{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 14px;border-radius:12px;border:1px solid var(--glass-edge);background:var(--glass)}
-.kitx-desk-item[aria-current="true"]{border:2px solid var(--info)}
-.kitx-desk-item:focus-visible{outline:2px solid var(--info);outline-offset:2px}
-.kitx-desk-item-title{font-weight:700;color:var(--ink-strong)}
-.kitx-desk-tags{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}
-.kitx-desk-form{display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:18px;border:1px solid var(--glass-edge);background:var(--glass)}
-.kitx-desk-form>.kit-h2{margin:0}
-.kitx-desk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
-.kitx-desk-grid .kit-field,.kitx-desk-wide{max-width:none}
-.kitx-desk-replay{display:flex;flex-direction:column;gap:8px}
-.kitx-desk-preview{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-.kitx-desk-preview>.kitx-thumb-pic{width:200px;flex:0 0 auto}
-.kitx-desk-preview>.kit-note{flex:1 1 200px;margin:0}
-.kitx-desk-files{display:flex;flex-direction:column;gap:10px}
-.kitx-desk-letter{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;border:1px dashed var(--info)}
-.kitx-desk-letter-frame{width:100%;min-height:560px;border:1px solid var(--glass-edge);border-radius:12px;background:var(--field-bg)}
-.kitx-desk-confirm{display:flex;align-items:center;gap:8px;font-size:.88rem;color:var(--ink-body)}
-@media (max-width:640px){.kitx-desk-tags{margin-left:0}}
