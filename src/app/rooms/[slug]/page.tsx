@@ -6,8 +6,6 @@ import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import ClassroomView from "@/components/rooms/ClassroomView";
 import { RecordingLine } from "@/components/rooms/RoomRecording";
-import { RoomClassArchiveView } from "@/components/rooms/RoomClassArchive";
-import { listClasses } from "@/lib/class-archive";
 import { ROOMS } from "@/lib/matrix-rooms";
 import { rosterForRequest } from "@/lib/matrix";
 import { getPin } from "@/lib/room-pins";
@@ -29,6 +27,8 @@ import { roomGate } from "@/lib/room-access";
 import { recordingsEnabled } from "@/lib/recordings";
 import { READING_ROOM_SLUG } from "@/lib/reading-room";
 import { nextReading, DEFAULT_READING_SCHEDULE, type ReadingSchedule } from "@/lib/reading-schedule";
+import { RoomClassArchiveView } from "@/components/rooms/RoomClassArchive";
+import { listClasses } from "@/lib/class-archive";
 
 export const dynamic = "force-dynamic";
 
