@@ -1173,3 +1173,11 @@
 .cl-call-toggle input { width: 18px; height: 18px; accent-color: var(--gold-deep); }
 
 @media (max-width:640px){.kit-call-frame.kit-call-room{aspect-ratio:auto;height:min(78dvh,720px);min-height:480px}}
+
+/* block 979,318 (lane oc-jibri-record): the red ● Recording line + Love's
+   Record/Stop, above the room's Stage. Tokens only; the dot reuses the live
+   strip's pulse (.live-strip-dot, stilled under reduced motion). */
+.rec-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 14px}
+.rec-line{margin:0;padding:8px 16px;border-radius:999px;border:1.5px solid var(--err);color:var(--ink-strong);font-size:.92rem;line-height:1.35}
+.rec-dot{color:var(--err);font-size:1.2em;vertical-align:-.05em;margin-right:.4em}
+.rec-host{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-left:auto}

@@ -6,6 +6,7 @@ import { cartridge } from "@/brand/cartridge";
 import { useClassesDoor } from "@/lib/use-classes-door";
 import { memberCallOverwrite, hostCallOverwrite } from "@/lib/call-config";
 import { nextShareOrder, shouldStopMyShare, moderatorIdsFromRoomsInfo, type ShareStopReason } from "@/lib/share-arbiter";
+import { attachJitsi, detachJitsi, recordingStatusFromJitsi } from "@/lib/recording-bus";
 
 /**
  * The meeting, held ON the site (Admiral, 0018.05.17): the jitsi room rides
@@ -40,6 +41,10 @@ interface JitsiWireEventData {
   isMuted?: boolean;
   /** round 2: `contentSharingParticipantsChanged` carries the ids sharing */
   data?: unknown;
+  /** block 979,318: recordingStatusChanged's own keys */
+  on?: boolean;
+  mode?: string;
+  error?: string;
 }
 
 declare global {
@@ -48,8 +53,10 @@ declare global {
       addListener: (ev: string, cb: (data: JitsiWireEventData) => void) => void;
       dispose: () => void;
       /* Heart Field phase 1: the External API's command door — used for
-         `overwriteConfig` (a live toolbar change without a rejoin). */
-      executeCommand?: (command: string, ...args: unknown[]) => void;
+         `overwriteConfig` (a live toolbar change without a rejoin), the
+         one-sharer rule's own toggleShareScreen, and (block 979,318) the
+         Record button's startRecording/stopRecording. */
+      executeCommand: (command: string, ...args: unknown[]) => void;
       /* round 2: each participant's role (one screen share at a time) */
       getRoomsInfo?: () => Promise<unknown>;
     };
@@ -374,7 +381,7 @@ export default function JitsiRoom({
   const classesHref = useClassesDoor();
 
   useEffect(() => {
-    let api: { dispose: () => void } | null = null;
+    let api: { dispose: () => void; executeCommand: (command: string, ...args: unknown[]) => void } | null = null;
     let live = true;
     let hostVideoTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -404,6 +411,11 @@ export default function JitsiRoom({
       api = a;
       apiRef.current = a;
       setState("live");
+      /* block 979,318: the Record control (RoomRecording.tsx) reaches this
+       * call through the recording bus, and every viewer's embed reports
+       * Jitsi's own recording state there for the red ● Recording line. */
+      attachJitsi(room, a);
+      a.addListener("recordingStatusChanged", (data) => { if (live) recordingStatusFromJitsi(room, data); });
       /* TASK-488: a fresh boot always starts on the prejoin screen */
       onJoined?.(false);
       if (onJoined) a.addListener("videoConferenceJoined", () => { if (live) onJoined(true); });
@@ -498,6 +510,7 @@ export default function JitsiRoom({
     return () => {
       live = false;
       apiRef.current = null;
+      if (api) detachJitsi(room, api);
       api?.dispose();
       if (hostVideoTimeout) clearTimeout(hostVideoTimeout);
     };
