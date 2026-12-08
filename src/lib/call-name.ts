@@ -96,6 +96,7 @@ export function displayNameNeedsReplacing(
   wanted: string,
   member: { handle: string; space: string },
 ): boolean {
+  if (current.trim() === wanted.trim()) return false; // already what they chose
   const email = member.space === "email" ? member.handle : null;
   if (!nameIsSafe(current, email)) return true;
   if (isPlaceholderName(current) && !isPlaceholderName(wanted)) return true;

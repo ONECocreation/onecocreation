@@ -40,5 +40,9 @@ export async function memberRoomName(
   if (member.space !== "email") return safeMemberName([member.handle], seed);
   const p = await read(member.handle);
   const str = (v: unknown) => (typeof v === "string" ? v : "");
-  return safeMemberName([str(p?.displayName), str(p?.accountName)], seed, member.handle);
+  /* A name the member TYPED (profile "call me" / community name) stands even
+     when it happens to equal their email's first half ("Love" for
+     love@…): it is their choice, not a leak. Only an email shape is
+     refused here; the local-part rule guards DERIVED names (chatLabel). */
+  return safeMemberName([str(p?.displayName), str(p?.accountName)], seed);
 }

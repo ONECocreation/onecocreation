@@ -255,7 +255,9 @@ describe("the display-name rule (item 6): never an email", () => {
     expect(await memberRoomName(em, read({ displayName: "", accountName: "fire" }))).toBe("fire");
     expect(await memberRoomName(em, read(null))).toMatch(/^Member [0-9a-f]{4}$/);
     expect(await memberRoomName(em, read({ displayName: "pac@onecocreation.org" }))).not.toContain("@");
-    expect(await memberRoomName(em, read({ displayName: "pac" }))).toMatch(/^Member /);
+    // a name the member TYPED stands, even when it equals their email's first half
+    expect(await memberRoomName(em, read({ displayName: "pac" }))).toBe("pac");
+    expect(await memberRoomName({ handle: "love@example.com", space: "email" }, read({ displayName: "Love" }))).toBe("Love");
     expect(await memberRoomName({ handle: "ada", space: "onecocreation" })).toBe("ada");
   });
 
@@ -266,6 +268,7 @@ describe("the display-name rule (item 6): never an email", () => {
     expect(displayNameNeedsReplacing("pac", "Member 1a2b", em)).toBe(true);
     expect(displayNameNeedsReplacing("Old Name", "Firefly", em)).toBe(true); // the profile is the source
     expect(displayNameNeedsReplacing("Firefly", "Firefly", em)).toBe(false);
+    expect(displayNameNeedsReplacing("pac", "pac", em)).toBe(false); // their own choice
     expect(displayNameNeedsReplacing("Ada the Great", "ada", key)).toBe(false); // a key member's own name stands
     expect(displayNameNeedsReplacing("ada@example.com", "ada", key)).toBe(true);
     expect(displayNameNeedsReplacing("Member 1a2b", "ada", key)).toBe(true);
