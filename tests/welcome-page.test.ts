@@ -84,7 +84,7 @@ describe("item 5 — the preferred name in the constellation", () => {
 
   it("ConstellationCard takes an optional refreshKey — omitted callers still mount once (MeSwitch.tsx unaffected)", () => {
     const src = constellation();
-    expect(src).toMatch(/refreshKey\s*\}:\s*\{\s*refreshKey\?:\s*number\s*\}\s*=\s*\{\}/);
+    expect(src).toMatch(/\{\s*refreshKey,\s*onProfileSaved\s*\}:\s*\{\s*refreshKey\?:\s*number;[\s\S]*?\}\s*=\s*\{\}\)/);
     expect(src).toMatch(/\},\s*\[refreshKey\]\);/);
   });
 
@@ -97,7 +97,7 @@ describe("item 5 — the preferred name in the constellation", () => {
     const src = panel();
     expect(src).toMatch(/const \[profileVersion, setProfileVersion\] = useState\(0\);/);
     expect(src).toMatch(/setProfileVersion\(\(v\) => v \+ 1\)/);
-    expect(src).toContain("<ConstellationCard refreshKey={profileVersion} />");
+    expect(src).toContain("<ConstellationCard refreshKey={profileVersion}");
   });
 
   it("the field's words say plainly that this is the name the constellation shows", () => {
