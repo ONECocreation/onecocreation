@@ -72,7 +72,7 @@ export function ClassPageView({ cls, roomTitle, slug, nowMs }: { cls: ClassRecor
       )}
 
       {phase === "after" && cls.notes && (
-        <div className="card room-card kit-day">
+        <div className="card room-card kit-day kitx-class-notes-card">
           <div className="kit-card-body kit-stack">
             <h2 className="kit-h2">Love&apos;s notes</h2>
             {cls.notes.split(/\n{2,}/).map((p, i) => (

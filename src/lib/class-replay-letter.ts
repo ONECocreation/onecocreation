@@ -10,7 +10,6 @@ import { TIERS, type Tier } from "@/lib/entitlement";
 import type { MatrixRoom } from "@/lib/matrix-rooms";
 import {
   classHasStarted,
-  classPosterUrl,
   replayLetterGroups,
   replayLetterKey,
   replayLetterRecipients,
@@ -43,8 +42,10 @@ import { setLetterState, slugOf } from "@/lib/class-archive";
  * never widened to the list (the paid-letters rule).
  */
 
-export function replayHeroUrl(cls: ClassRecord): string {
-  return cls.video?.kind === "youtube" ? classPosterUrl(cls.video.id) : `${siteBase()}${READING_COVER_SRC}`;
+/* Love's own cover, the replays catch-up letter's hero too. (YouTube's
+   4:3 poster frame letterboxes a 16:9 video with black bars in mail.) */
+export function replayHeroUrl(): string {
+  return `${siteBase()}${READING_COVER_SRC}`;
 }
 
 export function draftWords(cls: ClassRecord, room: MatrixRoom): { subject: string; body: string } {
@@ -56,7 +57,7 @@ export function draftWords(cls: ClassRecord, room: MatrixRoom): { subject: strin
     startsAtMs: cls.startsAtMs,
     tz: cls.tz,
     description: cls.description,
-    heroUrl: replayHeroUrl(cls),
+    heroUrl: replayHeroUrl(),
     signOff: LOVE_SIGN_OFF,
   });
 }

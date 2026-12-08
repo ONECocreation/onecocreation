@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { upload as blobDirectUpload } from "@vercel/blob/client";
 import { Button } from "@/components/kit";
+import { Chip } from "@/components/console/glass";
 import {
   classPosterUrl,
   fileKindFor,
@@ -262,43 +263,8 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
         </Button>
       </div>
 
-      {classes === null ? (
-        <p className="kit-note">Reading the classes…</p>
-      ) : classes.length === 0 ? (
-        <p className="kit-note">No classes in {roomTitle} yet. Press New class to add the first one.</p>
-      ) : (
-        <ul className="kitx-desk-list" aria-label={`Classes in ${roomTitle}`}>
-          {classes.map((c) => {
-            const past = now >= c.startsAtMs;
-            return (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  className="kitx-desk-item"
-                  aria-current={draft?.id === c.id ? "true" : undefined}
-                  onClick={() => { setDraft(draftFrom(c)); setNote(null); }}
-                >
-                  <span className="kitx-desk-item-title">{c.title}</span>
-                  <span className="kit-note">{whenWords(c.startsAtMs, c.tz)}</span>
-                  <span className="kitx-desk-tags">
-                    <span className="kitx-chip">{past ? "Past" : "Coming up"}</span>
-                    {c.video ? <span className="kitx-chip">replay up</span> : past ? <span className="kitx-chip kitx-chip-want">needs a replay</span> : null}
-                    {c.letter?.sentAtMs ? <span className="kitx-chip">letter sent</span> : null}
-                    {materialIcons({ video: undefined, attachments: c.attachments }).map((i) => (
-                      <span key={i.label} className="kitx-chip">
-                        {i.label}
-                      </span>
-                    ))}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
       {draft && (
-        <div className="kitx-desk-form" aria-label={draft.id ? `Edit ${draft.title}` : "New class"}>
+        <div className="kitx-desk-form" ref={(el) => { if (el && el.dataset.opened !== String(draft.id ?? "new")) { el.dataset.opened = String(draft.id ?? "new"); el.scrollIntoView({ block: "nearest" }); } }} aria-label={draft.id ? `Edit ${draft.title}` : "New class"}>
           <h3 className="kit-h2">{draft.id ? draft.title || "This class" : `New class in ${roomTitle}`}</h3>
 
           <div className="kitx-desk-grid">
@@ -368,7 +334,7 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
               <ul className="kitx-class-file-list">
                 {draft.attachments.map((a) => (
                   <li key={a.id}>
-                    <span className="kitx-chip">{a.kind === "link" ? "link" : a.fileKind === "pdf" ? "PDF" : a.fileKind}</span> {a.name}{" "}
+                    <Chip tone="grey">{a.kind === "link" ? "link" : a.fileKind === "pdf" ? "PDF" : a.fileKind}</Chip> {a.name}{" "}
                     <Button variant="quiet" sm onClick={() => setDraft((d) => (d ? { ...d, attachments: d.attachments.filter((x) => x.id !== a.id) } : d))}>
                       remove
                     </Button>
@@ -426,6 +392,42 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
           {current && <ReplayLetter room={room} cls={current} />}
         </div>
       )}
+
+      {classes === null ? (
+        <p className="kit-note">Reading the classes…</p>
+      ) : classes.length === 0 ? (
+        <p className="kit-note">No classes in {roomTitle} yet. Press New class to add the first one.</p>
+      ) : (
+        <ul className="kitx-desk-list" aria-label={`Classes in ${roomTitle}`}>
+          {classes.map((c) => {
+            const past = now >= c.startsAtMs;
+            return (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  className="kitx-desk-item"
+                  aria-current={draft?.id === c.id ? "true" : undefined}
+                  onClick={() => { setDraft(draftFrom(c)); setNote(null); }}
+                >
+                  <span className="kitx-desk-item-title">{c.title}</span>
+                  <span className="kit-note">{whenWords(c.startsAtMs, c.tz)}</span>
+                  <span className="kitx-desk-tags">
+                    <Chip tone={past ? "grey" : "lavender"}>{past ? "Past" : "Coming up"}</Chip>
+                    {c.video ? <Chip tone="green">replay up</Chip> : past ? <Chip tone="rose">needs a replay</Chip> : null}
+                    {c.letter?.sentAtMs ? <Chip tone="teal">letter sent</Chip> : null}
+                    {materialIcons({ video: undefined, attachments: c.attachments }).map((i) => (
+                      <Chip key={i.label} tone="grey">
+                        {i.label}
+                      </Chip>
+                    ))}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
     </div>
   );
 }
@@ -486,7 +488,17 @@ function ReplayLetter({ room, cls }: { room: string; cls: DeskClass }) {
           <p className="kit-note">
             <b>Subject:</b> {preview.subject} {preview.edited ? "(your edited words)" : "(draft words, yours to change)"}
           </p>
-          <iframe className="kitx-desk-letter-frame" title="The replay letter, as it will look" sandbox="" srcDoc={preview.html} />
+          <iframe
+            className="kitx-desk-letter-frame"
+            title="The replay letter, as it will look"
+            sandbox="allow-same-origin"
+            srcDoc={preview.html}
+            onLoad={(e) => {
+              const f = e.currentTarget;
+              const h = f.contentDocument?.documentElement.scrollHeight;
+              if (h) f.height = String(h + 8);
+            }}
+          />
           <p className="kit-note">
             Goes to: {preview.audience.label}
             {preview.audience.available ? ` (${count} now)` : `. ${preview.audience.reason ?? ""}`}
