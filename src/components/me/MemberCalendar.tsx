@@ -230,6 +230,7 @@ export default function MemberCalendar() {
           weekOfMonth={weekOfMonth}
           marks={marks}
           maxPills={MEMBER_CALENDAR_MAX_PILLS}
+          className="cal-fit"
         />
       ) : (
         <>
@@ -238,7 +239,7 @@ export default function MemberCalendar() {
             <p style={{ flex: 1, minWidth: 160, margin: 0, fontSize: ".82rem", color: "var(--ink-body)" }}>{header}</p>
             <button type="button" className="btn-round" aria-label="next month" onClick={() => stepMonth(1)}>›</button>
           </div>
-          <BftMonthGrid bftYear={bftYear} bftMonth={bftMonth} marks={marks} maxPills={MEMBER_CALENDAR_MAX_PILLS} />
+          <BftMonthGrid bftYear={bftYear} bftMonth={bftMonth} marks={marks} maxPills={MEMBER_CALENDAR_MAX_PILLS} className="cal-fit" />
         </>
       )}
 

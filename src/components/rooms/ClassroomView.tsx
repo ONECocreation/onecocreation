@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import VantageSwitcher from "./VantageSwitcher";
 import { useRoomVantage } from "./vantage";
 import { stageIsThePlayground } from "@/lib/reading-room";
@@ -98,6 +98,10 @@ interface Props {
   title: string;
   kind: "class" | "community";
   pin: RoomPin | null;
+  /** the class archive, round 2 (pac's marks, 2026-12-08): the room's
+   *  Coming up / latest class / Past classes, drawn by the room page and
+   *  shown at the top of the Lesson Path tab, not under the stage. */
+  lessonPathClasses?: ReactNode;
   /** TASK-146: pass-through only — the room page's own site-switches read,
    *  handed to the Stage so it can mount the live embed. See
    *  RoomVideoSlot's docblock for why this client tree never imports
@@ -203,7 +207,7 @@ export function nextChatHidden(
   return config.rooms?.[slug]?.chat === "hidden";
 }
 
-export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDomain, liveRoom, door, doorPackage, roster, rail, vdoHost, studioRoom, roomKey, onCameraMxids, stageMxids, fullScene, fullSceneShowTitle, fullSceneStartsAt, fullSceneAfterHoursLine, signedIn, viewerTier, chatHidden: chatHiddenProp, displayName, callView, recordingOn, memberShare: memberShareProp, directCallUrl, reading, cameraDoor }: Props) {
+export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDomain, liveRoom, door, doorPackage, roster, rail, vdoHost, studioRoom, roomKey, onCameraMxids, stageMxids, fullScene, fullSceneShowTitle, fullSceneStartsAt, fullSceneAfterHoursLine, signedIn, viewerTier, chatHidden: chatHiddenProp, displayName, callView, recordingOn, memberShare: memberShareProp, directCallUrl, lessonPathClasses, reading, cameraDoor }: Props) {
   const [vantage] = useRoomVantage();
   const [feed, setFeed] = useState<RoomsFeed | null>(null);
   const [live, setLive] = useState<LiveFeed | null>(null);
@@ -320,6 +324,7 @@ export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDoma
       {vantage === "stage" && (
         <StageView slug={slug} alias={alias} title={title} kind={kind} pin={pin} live={thisRoomLive} jitsiDomain={jitsiDomain} liveRoom={liveRoom} door={door} doorPackage={doorPackage} roster={roster} rail={rail} vdoHost={vdoHost} studioRoom={studioRoom} roomKey={roomKey} onCameraMxids={onCameraMxids} stageMxids={stageMxids} cameraDoor={cameraDoor} fullScene={activeFullScene} fullSceneShowTitle={fullSceneShowTitle} fullSceneStartsAt={fullSceneStartsAt} fullSceneAfterHoursLine={fullSceneAfterHoursLine} afterHours={live?.afterHours ?? null} signedIn={signedIn} viewerTier={viewerTier} chatHidden={chatHidden} displayName={displayName} callView={callView} recordingOn={recordingOn} memberShare={memberShare} directCallUrl={directCallUrl ?? null} nextEvent={stageEventFrom(reading)} readingOnStage={readingOnStage} liveElsewhere={liveElsewhere ?? null} onHostChanged={(next) => { if (next.live !== undefined) setLiveOverride(next.live); if (next.memberShare !== undefined) setMemberShare(next.memberShare); }} />
       )}
+      {vantage === "lesson" && lessonPathClasses}
       {vantage === "lesson" && <LessonPathView slug={slug} alias={alias} title={title} kind={kind} door={door} doorPackage={doorPackage} chatHidden={chatHidden} />}
       {vantage === "circle" && <CircleView feed={feed} live={live} activeSlug={slug} slug={slug} title={title} door={door} doorPackage={doorPackage} />}
     </div>

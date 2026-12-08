@@ -300,6 +300,7 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
           onCameraMxids={onCameraMxids}
           stageMxids={stageMxids}
           cameraDoor={cameraDoor}
+          lessonPathClasses={<RoomClassArchiveView slug={slug} classes={classes} nowMs={reading?.asOfMs ?? readNow()} />}
           fullScene={fullScene}
           fullSceneShowTitle={fullSceneShowTitle}
           fullSceneStartsAt={fullSceneStartsAt}
@@ -309,8 +310,6 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
           reading={reading}
           chatHidden={chatHidden}
         />
-        {/* the class archive (pac, 2026-12-08): Coming up, the latest class, Past classes */}
-        <RoomClassArchiveView slug={slug} classes={classes} nowMs={reading?.asOfMs ?? readNow()} />
       </section>
       <SiteFooter />
     </main>

@@ -16,15 +16,15 @@ import {
 const LOVE_COVER = "/images/reading-love-cover.jpg";
 
 /**
- * THE ROOM'S CLASSES (pac, 2026-12-08, the Archive ruling): under the
- * room's stage, a "Coming up" strip (the next three), the newest past
+ * THE ROOM'S CLASSES (pac, 2026-12-08, the Archive ruling): a "Coming up" strip (the next three), the newest past
  * class in the big player (the /replays look: the 16:9 theater card), then
  * "Past classes" as month fold-outs ("December 2026 ▸"), each class a
  * thumbnail with its material icons (🎥 📄 🎵 🔗), series grouped.
  *
- * Mounted in ONE place on the room page (src/app/rooms/[slug]/page.tsx),
- * outside ClassroomView, so the Heart Field lane's stage work never meets
- * this code. FAIL CLOSED: the page reads the archive only behind door
+ * Round 2 (pac's marks): it lives in the room's Lesson Path tab, not
+ * under the player, so the stage stays clean. The room page draws it and
+ * hands it to ClassroomView as one prop (`lessonPathClasses`), shown above
+ * the lesson path only while that tab is picked. FAIL CLOSED: the page reads the archive only behind door
  * "open"; any other door hands down an empty list and this draws nothing.
  */
 

@@ -314,3 +314,70 @@ describe("the calendar's class dots", () => {
     expect(html).toContain('href="/rooms/heart-field/classes/2026-12-03-b"');
   });
 });
+
+describe("round 2 (pac's marks): Love's month calendar", () => {
+  it("lays a month out in whole Monday-first weeks, the spill-over days flagged", async () => {
+    const { classMonthGrid } = await import("@/lib/class-archive-model");
+    const dec = classMonthGrid(2026, 12); // Dec 1 2026 is a Tuesday
+    expect(dec).toHaveLength(35);
+    expect(dec[0]).toEqual({ ymd: "2026-11-30", day: 30, inMonth: false });
+    expect(dec[1]).toEqual({ ymd: "2026-12-01", day: 1, inMonth: true });
+    expect(dec.filter((d) => d.inMonth)).toHaveLength(31);
+    expect(dec[34]).toEqual({ ymd: "2027-01-03", day: 3, inMonth: false });
+    const feb = classMonthGrid(2027, 2); // Feb 1 2027 is a Monday, 28 days
+    expect(feb).toHaveLength(28);
+    expect(feb[0].ymd).toBe("2027-02-01");
+    expect(classMonthGrid(2026, 8)).toHaveLength(42); // Aug 1 2026 is a Saturday
+  });
+
+  it("steps months across the year and names them", async () => {
+    const { stepMonth, monthLabel, monthIn } = await import("@/lib/class-archive-model");
+    expect(stepMonth({ y: 2026, m: 12 }, 1)).toEqual({ y: 2027, m: 1 });
+    expect(stepMonth({ y: 2026, m: 1 }, -1)).toEqual({ y: 2025, m: 12 });
+    expect(stepMonth({ y: 2026, m: 5 }, -17)).toEqual({ y: 2024, m: 12 });
+    expect(monthLabel({ y: 2026, m: 12 })).toBe("December 2026");
+    // 01:00Z on Jan 1 is still December 31 in Denver
+    expect(monthIn(Date.UTC(2027, 0, 1, 1), "America/Denver")).toEqual({ y: 2026, m: 12 });
+  });
+
+  it("puts each class on the day it happens in its own zone, soonest first", async () => {
+    const { classesByDay, ymdIn } = await import("@/lib/class-archive-model");
+    const late = { id: "b", startsAtMs: Date.UTC(2026, 11, 8, 1), tz: "America/Denver" }; // Dec 7, 6 pm MST
+    const early = { id: "a", startsAtMs: Date.UTC(2026, 11, 7, 16), tz: "America/Denver" }; // Dec 7, 9 am MST
+    expect(ymdIn(late.startsAtMs, late.tz)).toBe("2026-12-07");
+    const by = classesByDay([late, early]);
+    expect([...by.keys()]).toEqual(["2026-12-07"]);
+    expect(by.get("2026-12-07")?.map((c) => c.id)).toEqual(["a", "b"]);
+  });
+
+  it("the desk opens on the calendar, keeps the list a press away, and a day starts a new class", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/components/console/ClassesDesk.tsx", "utf8");
+    expect(src).toContain('useState<"calendar" | "list">("calendar")');
+    expect(src).toContain("onAdd={(ymd) => { setDraft({ ...blankDraft(), date: ymd });");
+    expect(src).toContain("aria-label={`Add a class on ${dayWords(d.ymd)}`}");
+  });
+});
+
+describe("round 2 (pac's marks): the classes live in the Lesson Path tab", () => {
+  it("the room page hands the archive to ClassroomView, not under the stage", async () => {
+    const { readFileSync } = await import("node:fs");
+    const page = readFileSync("src/app/rooms/[slug]/page.tsx", "utf8");
+    expect(page).toContain("lessonPathClasses={<RoomClassArchiveView");
+    expect(page.split("<RoomClassArchiveView").length).toBe(2);
+    const view = readFileSync("src/components/rooms/ClassroomView.tsx", "utf8");
+    expect(view).toContain('{vantage === "lesson" && lessonPathClasses}');
+  });
+});
+
+describe("round 2 (pac's marks): the /me calendar fits the window", () => {
+  it("both member mounts opt into .cal-fit, and .cal-fit drops the 588px floor below it", async () => {
+    const { readFileSync } = await import("node:fs");
+    const me = readFileSync("src/components/me/MemberCalendar.tsx", "utf8");
+    expect(me.match(/className="cal-fit"/g)).toHaveLength(2);
+    const css = readFileSync("src/components/calendar/calendar-view.css", "utf8");
+    expect(css).toContain("@container (max-width:587px)");
+    expect(css).toMatch(/\.cal-fit \.cal-week-ribbon\{grid-template-columns:minmax\(0,1fr\);min-width:0/);
+    expect(css).toMatch(/\.cal-fit \.cal-month-grid\{grid-template-columns:repeat\(7,minmax\(0,1fr\)\);min-width:0/);
+  });
+});

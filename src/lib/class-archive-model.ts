@@ -307,6 +307,70 @@ export function groupClassesByMonth<C extends Pick<ClassRecord, "startsAtMs" | "
     });
 }
 
+/* ── Love's month calendar (round 2, pac's marks, 2026-12-08) ─────────── */
+
+/** "2026-12-07": the calendar day `ms` falls on in `tz`. */
+export function ymdIn(ms: number, tz: string): string {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(ms));
+  const at: Record<string, string> = {};
+  for (const p of parts) at[p.type] = p.value;
+  return `${at.year}-${at.month}-${at.day}`;
+}
+
+/** The month `ms` falls in, read in `tz` (Love's zone for her calendar). */
+export function monthIn(ms: number, tz: string): { y: number; m: number } {
+  return ymOf(ms, tz);
+}
+
+/** One month back or forward; m is 1..12. */
+export function stepMonth(at: { y: number; m: number }, dir: number): { y: number; m: number } {
+  const i = at.y * 12 + (at.m - 1) + dir;
+  return { y: Math.floor(i / 12), m: (i % 12) + 1 };
+}
+
+export function monthLabel(at: { y: number; m: number }): string {
+  return `${MONTHS[at.m - 1]} ${at.y}`;
+}
+
+export interface CalendarDay {
+  /** "2026-12-07" */
+  ymd: string;
+  /** day of the month, 1..31 */
+  day: number;
+  /** false for the leading/trailing days of the next/previous month */
+  inMonth: boolean;
+}
+
+/**
+ * Whole weeks covering month `m` of year `y`, Monday first (the admin
+ * calendar's own week, AdminWeekGrid's month view): 35 or 42 days, the
+ * spill-over days flagged `inMonth: false`. Pure date arithmetic, no zone.
+ */
+export function classMonthGrid(y: number, m: number): CalendarDay[] {
+  const first = Date.UTC(y, m - 1, 1);
+  const lead = (new Date(first).getUTCDay() + 6) % 7; // Monday = 0
+  const daysIn = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const total = Math.ceil((lead + daysIn) / 7) * 7;
+  const out: CalendarDay[] = [];
+  for (let i = 0; i < total; i++) {
+    const d = new Date(first + (i - lead) * 86_400_000);
+    const ymd = `${String(d.getUTCFullYear()).padStart(4, "0")}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+    out.push({ ymd, day: d.getUTCDate(), inMonth: d.getUTCMonth() === m - 1 });
+  }
+  return out;
+}
+
+/** Classes keyed by the day they sit on in their own zone, soonest first
+ *  inside a day. */
+export function classesByDay<C extends Pick<ClassRecord, "startsAtMs" | "tz">>(classes: C[]): Map<string, C[]> {
+  const out = new Map<string, C[]>();
+  for (const c of [...classes].sort((a, b) => a.startsAtMs - b.startsAtMs)) {
+    const k = ymdIn(c.startsAtMs, c.tz);
+    out.set(k, [...(out.get(k) ?? []), c]);
+  }
+  return out;
+}
+
 /** The room page's split: the newest past class (the big player), the
  *  past months, and the next few coming up (soonest first). */
 export function splitRoomClasses<C extends Pick<ClassRecord, "startsAtMs" | "durationMin" | "video" | "series">>(

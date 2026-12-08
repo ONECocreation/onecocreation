@@ -174,3 +174,38 @@ a.cal-pill:focus-visible{outline:2px solid var(--info);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){
   .cal-counts-toggle::after{transition:none}
 }
+
+/* ── the member calendar fits the window (round 2 of the class archive,
+   pac's marks 2026-12-08: "not a fan of how this cuts off the week") ──
+   Opt-in by `.cal-fit` (only /me's MemberCalendar passes it), so Love's
+   desk and the Circle keep the 84px floor above. Below that floor's 588px:
+   the WEEK stacks into seven day rows (the date on the left, the day's
+   pills and dots full width on the right; no pill ever squeezes into a
+   45px column, the T-319 lesson), and the MONTH keeps seven columns that
+   share the width, each pill a coloured bar (its words stay for screen
+   readers and in the week view). Nothing scrolls sideways. */
+.cal-fit{container-type:inline-size}
+@container (max-width:587px){
+  .cal-fit .cal-week-ribbon{grid-template-columns:minmax(0,1fr);min-width:0;gap:6px}
+  .cal-fit .cal-week-ribbon .cal-cell{display:grid;grid-template-columns:4.6rem minmax(0,1fr);column-gap:10px;row-gap:4px;align-items:start;min-height:44px;padding:8px 10px}
+  .cal-fit .cal-week-ribbon .cal-cell--today{padding:7px 9px}
+  .cal-fit .cal-week-ribbon .cal-cell > *{grid-column:2}
+  .cal-fit .cal-week-ribbon .cal-cell > .cal-cell__head{grid-column:1;grid-row:1 / span 4;justify-content:flex-start;gap:8px}
+  .cal-fit .cal-week-ribbon .cal-cell__pills{margin-top:0}
+  .cal-fit .cal-week-ribbon .cal-cell__dots{margin-top:2px;align-self:center}
+  .cal-fit .cal-week-ribbon .cal-cell__doy{align-self:end;justify-self:end}
+  .cal-fit .cal-week-ribbon .cal-cell__week-label{display:none}
+
+  .cal-fit .cal-month-grid{grid-template-columns:repeat(7,minmax(0,1fr));min-width:0;gap:3px}
+  .cal-fit .cal-month-grid .cal-cell{min-height:54px;padding:4px 3px;gap:2px;--cal-cell-radius:5px}
+  .cal-fit .cal-month-grid .cal-cell--today{padding:3px 2px}
+  .cal-fit .cal-month-grid .cal-cell__head{flex-direction:column;align-items:flex-start;gap:0}
+  .cal-fit .cal-month-grid .cal-cell--boundary .cal-cell__corner{margin-left:0}
+  .cal-fit .cal-month-grid .cal-cell__primary{font-size:.7rem}
+  .cal-fit .cal-month-grid .cal-cell__corner{font-size:.56rem}
+  .cal-fit .cal-month-grid .cal-cell__month-abbr{display:none}
+  .cal-fit .cal-month-grid .cal-pill{display:block;height:6px;padding:0;border-radius:3px;font-size:0;line-height:0}
+  .cal-fit .cal-month-grid .cal-cell__more{padding:0;font-size:.5rem}
+  .cal-fit .cal-month-grid .cal-cell__doy{display:none}
+  .cal-fit .cal-month-grid .cal-dot{width:8px;height:8px}
+}

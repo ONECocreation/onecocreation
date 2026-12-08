@@ -8,10 +8,16 @@ import { Button } from "@/components/kit";
 import { Chip } from "@/components/console/glass";
 import {
   classPosterUrl,
+  classesByDay,
+  classMonthGrid,
   fileKindFor,
   materialIcons,
+  monthIn,
+  monthLabel,
   normaliseClassVideo,
   normaliseLink,
+  stepMonth,
+  ymdIn,
   DEFAULT_CLASS_DURATION_MIN,
   DEFAULT_CLASS_TZ,
   type ClassAttachment,
@@ -31,6 +37,10 @@ import {
  * YouTube link, unlisted is fine; a thumbnail shows the moment it parses),
  * files (the SAME upload as the materials shelf) and links, notes, and the
  * replay letter (Preview → test copy → send; never automatic).
+ *
+ * Round 2 (pac's marks): the classes show on a month CALENDAR by default
+ * (press a day to add a class on it, press a class to open it), with the
+ * list one press away.
  */
 
 interface RoomChoice {
@@ -123,6 +133,8 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
   const [now, setNow] = useState(0);
   const [linkName, setLinkName] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
+  const [view, setView] = useState<"calendar" | "list">("calendar");
+  const [monthShift, setMonthShift] = useState(0);
 
   const load = useCallback((pick?: string) => {
     if (!room) return;
@@ -261,6 +273,14 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
         <Button sm onClick={() => { setDraft(blankDraft()); setNote(null); }}>
           New class
         </Button>
+        <span className="kitx-desk-views" role="group" aria-label="Show the classes as">
+          <button type="button" className="kitx-desk-view" aria-pressed={view === "calendar"} onClick={() => setView("calendar")}>
+            Calendar
+          </button>
+          <button type="button" className="kitx-desk-view" aria-pressed={view === "list"} onClick={() => setView("list")}>
+            List
+          </button>
+        </span>
       </div>
 
       {draft && (
@@ -395,6 +415,17 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
 
       {classes === null ? (
         <p className="kit-note">Reading the classes…</p>
+      ) : view === "calendar" ? (
+        <ClassCalendar
+          classes={classes}
+          now={now}
+          shift={monthShift}
+          onShift={setMonthShift}
+          roomTitle={roomTitle}
+          pickedId={draft?.id}
+          onPick={(c) => { setDraft(draftFrom(c)); setNote(null); }}
+          onAdd={(ymd) => { setDraft({ ...blankDraft(), date: ymd }); setNote(null); }}
+        />
       ) : classes.length === 0 ? (
         <p className="kit-note">No classes in {roomTitle} yet. Press New class to add the first one.</p>
       ) : (
@@ -428,6 +459,152 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
         </ul>
       )}
 
+    </div>
+  );
+}
+
+const WEEKDAYS = [
+  ["Mon", "Monday"],
+  ["Tue", "Tuesday"],
+  ["Wed", "Wednesday"],
+  ["Thu", "Thursday"],
+  ["Fri", "Friday"],
+  ["Sat", "Saturday"],
+  ["Sun", "Sunday"],
+] as const;
+
+function timeWords(ms: number, tz: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(ms));
+}
+
+function dayWords(ymd: string): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+/**
+ * Love's month calendar (round 2, pac: "maybe this could be a calendar with
+ * the events on there"). A civil month in Love's zone, Monday first like the
+ * booking calendar's month view; each class sits on the day it happens in
+ * its own zone. A day's number is a button that starts a new class on that
+ * day; each class is a button that opens it. Past classes are grey, coming
+ * ones lavender, and a past class still waiting for its replay is rose.
+ */
+function ClassCalendar({
+  classes,
+  now,
+  shift,
+  onShift,
+  roomTitle,
+  pickedId,
+  onPick,
+  onAdd,
+}: {
+  classes: DeskClass[];
+  now: number;
+  shift: number;
+  onShift: (n: number) => void;
+  roomTitle: string;
+  pickedId?: string;
+  onPick: (c: DeskClass) => void;
+  onAdd: (ymd: string) => void;
+}) {
+  const base = monthIn(now || 0, DEFAULT_CLASS_TZ);
+  const at = stepMonth(base, shift);
+  const days = classMonthGrid(at.y, at.m);
+  const byDay = classesByDay(classes);
+  const today = now ? ymdIn(now, DEFAULT_CLASS_TZ) : "";
+  const label = monthLabel(at);
+  const weeks = Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7));
+
+  return (
+    <div className="kitx-desk-cal">
+      <div className="kitx-desk-cal-head">
+        <button type="button" className="kitx-desk-cal-nav" aria-label="Previous month" onClick={() => onShift(shift - 1)}>
+          ‹
+        </button>
+        <h3 className="kitx-desk-cal-month" aria-live="polite">
+          {label}
+        </h3>
+        <button type="button" className="kitx-desk-cal-nav" aria-label="Next month" onClick={() => onShift(shift + 1)}>
+          ›
+        </button>
+        {shift !== 0 && (
+          <Button variant="quiet" sm onClick={() => onShift(0)}>
+            This month
+          </Button>
+        )}
+      </div>
+      <table className="kitx-desk-cal-grid" aria-label={`Classes in ${roomTitle}, ${label}`}>
+        <thead>
+          <tr>
+            {WEEKDAYS.map(([short, long]) => (
+              <th key={short} scope="col">
+                <abbr title={long}>{short}</abbr>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((week) => (
+            <tr key={week[0].ymd}>
+              {week.map((d) => {
+                const here = byDay.get(d.ymd) ?? [];
+                const cls = [
+                  "kitx-desk-cal-day",
+                  !d.inMonth && "kitx-desk-cal-day--out",
+                  d.ymd === today && "kitx-desk-cal-day--today",
+                  d.ymd < today && "kitx-desk-cal-day--past",
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+                return (
+                  <td key={d.ymd} className={cls}>
+                    <button
+                      type="button"
+                      className="kitx-desk-cal-add"
+                      aria-label={`Add a class on ${dayWords(d.ymd)}`}
+                      title="Add a class on this day"
+                      aria-current={d.ymd === today ? "date" : undefined}
+                      onClick={() => onAdd(d.ymd)}
+                    >
+                      <span className="kitx-desk-cal-num">{d.day}</span>
+                      <span className="kitx-desk-cal-plus" aria-hidden="true">
+                        +
+                      </span>
+                    </button>
+                    {here.map((c) => {
+                      const past = now >= c.startsAtMs;
+                      const tone = !past ? "coming" : c.video ? "replay" : "needs";
+                      const state = !past ? "coming up" : c.video ? "replay up" : "needs a replay";
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`kitx-desk-cal-class kitx-desk-cal-class--${tone}`}
+                          aria-current={pickedId === c.id ? "true" : undefined}
+                          aria-label={`${c.title}, ${timeWords(c.startsAtMs, c.tz)}, ${state}. Open it.`}
+                          title={`${c.title} · ${timeWords(c.startsAtMs, c.tz)} · ${state}`}
+                          onClick={() => onPick(c)}
+                        >
+                          <span className="kitx-desk-cal-time">{timeWords(c.startsAtMs, c.tz)}</span>
+                          <span className="kitx-desk-cal-title">{c.title}</span>
+                        </button>
+                      );
+                    })}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="kitx-desk-cal-key kit-note">
+        <span className="kitx-desk-cal-swatch kitx-desk-cal-class--coming" aria-hidden="true"></span> coming up
+        <span className="kitx-desk-cal-swatch kitx-desk-cal-class--replay" aria-hidden="true"></span> replay up
+        <span className="kitx-desk-cal-swatch kitx-desk-cal-class--needs" aria-hidden="true"></span> needs a replay
+        <span className="kitx-desk-cal-hint">Press a day to add a class on it.</span>
+      </p>
     </div>
   );
 }
