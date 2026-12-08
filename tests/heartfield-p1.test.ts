@@ -279,6 +279,12 @@ describe("the display-name rule (item 6): never an email", () => {
     expect(src("src/components/rooms/RoomView.tsx")).toContain("const label = chatLabel(names[m.sender] || null, m.sender);");
     expect(src("src/components/rooms/RoomPresence.tsx")).toContain("name: chatLabel(display || null, mxid)");
   });
+
+  it("the room page ships the roster to the browser with every display name already cleaned", () => {
+    const page = src("src/app/rooms/[slug]/page.tsx");
+    expect(page).toContain("roster={safeRoster}");
+    expect(page).toContain("display_name: chatLabel(info.display_name || null, m)");
+  });
 });
 
 describe("ensureDisplayName's replace rule against a stub homeserver", () => {

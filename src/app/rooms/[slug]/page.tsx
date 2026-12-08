@@ -13,6 +13,7 @@ import { classesDoor } from "@/lib/classes";
 import { studioVdoLinks, studioGuestCameraLink } from "@/lib/live";
 import { liveCallRoomName } from "@/lib/live-call-name";
 import { memberRoomName } from "@/lib/member-call-name";
+import { chatLabel } from "@/lib/call-name";
 import { operatorFromCookieHeader } from "@/lib/operator-auth";
 import { SPACE_NAME } from "@/lib/identity-config";
 import { memberShareFor } from "@/lib/site-config";
@@ -234,6 +235,21 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
     }
   }
 
+  /* Heart Field phase 1 (item 6): the roster rides to the browser with every
+     display name already passed through the never-an-email rule, so a name
+     the old login set (an email address) never ships in the page data
+     either. The raw roster stays server-side for the studio matching above. */
+  const safeRoster =
+    roster && roster.ok
+      ? {
+          ...roster,
+          names: Object.keys(roster.joined).map((m) => chatLabel(roster.joined[m].display_name || null, m)),
+          joined: Object.fromEntries(
+            Object.entries(roster.joined).map(([m, info]) => [m, { ...info, display_name: chatLabel(info.display_name || null, m) }]),
+          ),
+        }
+      : roster;
+
   return (
     <main className="mgmt-ground">
       <SiteHeader />
@@ -261,7 +277,7 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
           directCallUrl={isHost && liveRoom ? `https://${switches.meeting.jitsiDomain}/${liveRoom}` : null}
           door={door}
           doorPackage={doorPackage}
-          roster={roster}
+          roster={safeRoster}
           rail={switches.meeting.rail}
           vdoHost={switches.meeting.vdoHost}
           studioRoom={studioVdo.room}
