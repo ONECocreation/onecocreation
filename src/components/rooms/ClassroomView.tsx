@@ -15,6 +15,8 @@ import type { StudioSceneId } from "@/lib/studio/scenes";
 import type { Tier } from "@/lib/entitlement";
 import type { AfterHoursFeed } from "./AfterHoursDoor";
 import type { ReadingNoticeProps } from "./ReadingNotice";
+import type { StageEvent } from "./NextEventCard";
+import { memberShareFor, type RoomChatConfig } from "@/lib/site-config-rooms";
 import "./classroom.css";
 
 /**
@@ -69,6 +71,25 @@ export interface LiveFeed {
    *  paint (unlike `scene`) — the door is purely poll-driven, the same 20s
    *  breath as the rest of this feed. */
   afterHours: AfterHoursFeed | null;
+  /** Heart Field phase 1: the room whose stage carries the open weekly
+   *  Reading door (a slug), else null — /api/live's `stageRoom`. */
+  stageRoom?: string | null;
+}
+
+/** Heart Field phase 1 (item 7): the stage's "next here" event — today the
+ *  weekly reading on the reading room; null elsewhere until phase 2's
+ *  room calendar feeds it. */
+export function stageEventFrom(reading: ReadingNoticeProps | null | undefined): StageEvent | null {
+  if (!reading?.schedule.on || !reading.next) return null;
+  return { title: "The weekly reading with Love", startsAtMs: reading.next.startsAtMs, tz: reading.schedule.tz };
+}
+
+/** Heart Field phase 1: this room's stage is live for THIS viewer — the
+ *  poll's flag naming this room, or (for the host, right after her own
+ *  press) her optimistic override until the next poll agrees. */
+export function stageLive(live: Pick<LiveFeed, "live" | "room"> | null, slug: string, override: boolean | null): boolean {
+  if (override !== null) return override;
+  return !!live?.live && live.room === slug;
 }
 
 interface Props {
@@ -146,6 +167,14 @@ interface Props {
    *  (Named decision A, the saved switch IS the session switch) reaches
    *  every open room page within about one tick. */
   chatHidden?: boolean;
+  /** Heart Field phase 1: the call name this viewer wears (never an email) */
+  displayName?: string;
+  /** Heart Field phase 1 (item 1): "host" for an operator session */
+  callView?: "member" | "host";
+  /** Heart Field phase 1 (item 4): first paint of the room's share switch */
+  memberShare?: boolean;
+  /** Heart Field phase 1: the host's own direct link to the call */
+  directCallUrl?: string | null;
 }
 
 /** TASK-387 (review fold, Build 6) -- the ONE decision the poll's added
@@ -171,7 +200,7 @@ export function nextChatHidden(
   return config.rooms?.[slug]?.chat === "hidden";
 }
 
-export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDomain, liveRoom, door, doorPackage, roster, rail, vdoHost, studioRoom, roomKey, onCameraMxids, stageMxids, fullScene, fullSceneShowTitle, fullSceneStartsAt, fullSceneAfterHoursLine, signedIn, viewerTier, chatHidden: chatHiddenProp, reading, cameraDoor }: Props) {
+export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDomain, liveRoom, door, doorPackage, roster, rail, vdoHost, studioRoom, roomKey, onCameraMxids, stageMxids, fullScene, fullSceneShowTitle, fullSceneStartsAt, fullSceneAfterHoursLine, signedIn, viewerTier, chatHidden: chatHiddenProp, displayName, callView, memberShare: memberShareProp, directCallUrl, reading, cameraDoor }: Props) {
   const [vantage] = useRoomVantage();
   const [feed, setFeed] = useState<RoomsFeed | null>(null);
   const [live, setLive] = useState<LiveFeed | null>(null);
@@ -180,6 +209,13 @@ export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDoma
    *  every load of a hidden room, the one state Love explicitly never
    *  wants shown. The poll below keeps it current afterward. */
   const [chatHidden, setChatHidden] = useState(!!chatHiddenProp);
+  /* Heart Field phase 1 (item 4): the room's share switch — first paint
+     from the server, kept current by the SAME /api/admin/site read the
+     chat switch rides (no new poll). */
+  const [memberShare, setMemberShare] = useState(!!memberShareProp);
+  /* the host's own optimistic live state after a press, cleared as soon as
+     the poll agrees (stageLive above) */
+  const [liveOverride, setLiveOverride] = useState<boolean | null>(null);
   /* the poll effect below keeps its ORIGINAL `[]` deps (byte-identical --
      OWNS) -- a ref, not a dependency, is what lets its closure read the
      CURRENT slug without re-running the effect on every prop change. Kept
@@ -206,7 +242,14 @@ export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDoma
       const tick = ++latestTick;
       fetch("/api/live", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => { if (alive && d?.ok) setLive(d); })
+        .then((d) => {
+          if (alive && d?.ok) {
+            setLive(d);
+            /* Heart Field phase 1: the poll caught up with the host's own
+               press — drop the optimistic override */
+            setLiveOverride((prev) => (prev !== null && (!!d.live && d.room === slugRef.current) === prev ? null : prev));
+          }
+        })
         .catch(() => {});
       /* TASK-387: rides the SAME tick as the /api/live fetch above --
          one new fetch inside the existing poll, zero new timers (the
@@ -224,6 +267,9 @@ export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDoma
              visible from an error, Ground). */
           if (alive && d?.ok) {
             setChatHidden((prev) => nextChatHidden(prev, tick, latestTick, d.config, slugRef.current));
+            if (tick === latestTick) {
+              setMemberShare(memberShareFor(d.config?.rooms as Record<string, RoomChatConfig> | undefined, slugRef.current));
+            }
           }
         })
         .catch(() => {});
@@ -233,7 +279,11 @@ export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDoma
     return () => { alive = false; clearInterval(timer); };
   }, []);
 
-  const thisRoomLive = !!live?.live && live.room === slug;
+  const thisRoomLive = stageLive(live, slug, liveOverride);
+  /* Heart Field phase 1 (item 2): the open weekly Reading door plays on
+     this room's stage — the "next reading" notice steps aside for it */
+  const readingOnStage = !!live?.stageRoom && live.stageRoom === slug;
+  const liveElsewhere = live?.live && live.room && live.room !== slug ? live.roomTitle : null;
   /* TASK-251: first paint = the room page's own SSR derivation (fullScene
      prop); once the poll above answers, its `scene` field takes over — the
      doc can change while a viewer watches. */
@@ -253,11 +303,16 @@ export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDoma
           above whichever of Stage/Lesson Path/Circle is picked), gated OUT
           the instant the room's own live poll (thisRoomLive, above) says
           Love is live. */}
-      {reading && !thisRoomLive && <ReadingNotice schedule={reading.schedule} next={reading.next} asOfMs={reading.asOfMs} />}
+      {/* Heart Field phase 1 (item 7): on the Stage the next-event card
+          inside the stage carries the same news, and while the reading
+          plays on this stage there is no "next" to announce. */}
+      {vantage !== "stage" && !readingOnStage && (
+        <>{reading && !thisRoomLive && <ReadingNotice schedule={reading.schedule} next={reading.next} asOfMs={reading.asOfMs} />}</>
+      )}
 
       {/* TASK-184: exactly three vantages, in the ruling's order */}
       {vantage === "stage" && (
-        <StageView slug={slug} alias={alias} title={title} kind={kind} pin={pin} live={thisRoomLive} jitsiDomain={jitsiDomain} liveRoom={liveRoom} door={door} doorPackage={doorPackage} roster={roster} rail={rail} vdoHost={vdoHost} studioRoom={studioRoom} roomKey={roomKey} onCameraMxids={onCameraMxids} stageMxids={stageMxids} cameraDoor={cameraDoor} fullScene={activeFullScene} fullSceneShowTitle={fullSceneShowTitle} fullSceneStartsAt={fullSceneStartsAt} fullSceneAfterHoursLine={fullSceneAfterHoursLine} afterHours={live?.afterHours ?? null} signedIn={signedIn} viewerTier={viewerTier} chatHidden={chatHidden} />
+        <StageView slug={slug} alias={alias} title={title} kind={kind} pin={pin} live={thisRoomLive} jitsiDomain={jitsiDomain} liveRoom={liveRoom} door={door} doorPackage={doorPackage} roster={roster} rail={rail} vdoHost={vdoHost} studioRoom={studioRoom} roomKey={roomKey} onCameraMxids={onCameraMxids} stageMxids={stageMxids} cameraDoor={cameraDoor} fullScene={activeFullScene} fullSceneShowTitle={fullSceneShowTitle} fullSceneStartsAt={fullSceneStartsAt} fullSceneAfterHoursLine={fullSceneAfterHoursLine} afterHours={live?.afterHours ?? null} signedIn={signedIn} viewerTier={viewerTier} chatHidden={chatHidden} displayName={displayName} callView={callView} memberShare={memberShare} directCallUrl={directCallUrl ?? null} nextEvent={stageEventFrom(reading)} readingOnStage={readingOnStage} liveElsewhere={liveElsewhere ?? null} onHostChanged={(next) => { if (next.live !== undefined) setLiveOverride(next.live); if (next.memberShare !== undefined) setMemberShare(next.memberShare); }} />
       )}
       {vantage === "lesson" && <LessonPathView slug={slug} alias={alias} title={title} kind={kind} door={door} doorPackage={doorPackage} chatHidden={chatHidden} />}
       {vantage === "circle" && <CircleView feed={feed} live={live} activeSlug={slug} slug={slug} title={title} door={door} doorPackage={doorPackage} />}

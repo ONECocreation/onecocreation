@@ -9,6 +9,8 @@ import AfterHoursDoor, { type AfterHoursFeed } from "./AfterHoursDoor";
 import Stage2Door from "./Stage2Door";
 import StoryTimePill from "./StoryTimePill";
 import PlaygroundDoor from "./PlaygroundDoor";
+import RoomHostControls from "./RoomHostControls";
+import type { StageEvent } from "./NextEventCard";
 import JitsiRoom from "../booking/JitsiRoom";
 import LiveRoomBridge from "../live/LiveRoomBridge";
 import { useLiveRooms, type LiveRoomIdentity } from "../live/LiveRoomContext";
@@ -67,6 +69,7 @@ export function storyStage(s: { stage2Room: string | null; storyRoom: string | n
 export default function StageView({
   slug, alias, title, kind, pin, live, jitsiDomain, liveRoom, door, doorPackage, roster, rail, vdoHost, studioRoom, roomKey, onCameraMxids, stageMxids, cameraDoor,
   fullScene, fullSceneShowTitle, fullSceneStartsAt, fullSceneAfterHoursLine, afterHours, signedIn, viewerTier, chatHidden,
+  displayName, callView, memberShare, directCallUrl, nextEvent, readingOnStage, liveElsewhere, onHostChanged,
 }: {
   slug: string;
   alias: string;
@@ -131,6 +134,21 @@ export default function StageView({
    *  width (M4) -- never a collapsed/muted chat. Absent = today's
    *  behavior (the chat mounts). */
   chatHidden?: boolean;
+  /** Heart Field phase 1: pass-through to the video slot — the viewer's
+   *  call name (never an email), the call view ("host" for an operator
+   *  session), the room's share switch, the next-event card's event. */
+  displayName?: string;
+  callView?: "member" | "host";
+  memberShare?: boolean;
+  /** the host's own direct link to the call (operators only) */
+  directCallUrl?: string | null;
+  nextEvent?: StageEvent | null;
+  /** /api/live says the weekly Reading plays on this stage */
+  readingOnStage?: boolean;
+  /** another room holds the live flag (its title) — for the host card */
+  liveElsewhere?: string | null;
+  /** the host card's optimistic update, lifted to ClassroomView */
+  onHostChanged?: (next: { live?: boolean; memberShare?: boolean }) => void;
 }) {
   const gated = !!door && door !== "open";
   const [items, setItems] = useState<MaterialItem[] | null>(null);
@@ -249,6 +267,29 @@ export default function StageView({
     }
   }
 
+  /* Heart Field phase 1 (item 2; pac's ruling 2: "when Love goes live from
+     the site, the weekly reading also plays on the Heart Field stage"):
+     NO CLICK. The moment the poll sees the Reading door published, the
+     stage runs the SAME fresh, authorizing re-check the pill runs
+     (storyTime above — stage1WatchTarget, the signed-in /api/stage1), so
+     the mount path is unchanged; only who presses it is. A member who
+     hangs up has chosen to leave: `storyDismissedRef` holds it until the
+     door closes, and the pill stays as their way back in. The host (an
+     operator session) is never auto-joined as a watcher. */
+  const storyDismissedRef = useRef(false);
+  const storyTimeRef = useRef(storyTime);
+  useEffect(() => {
+    storyTimeRef.current = storyTime;
+  });
+  useEffect(() => {
+    if (!storyOpen) {
+      storyDismissedRef.current = false;
+      return;
+    }
+    if (callView === "host" || live || stage2Room || storyRoom || storyDismissedRef.current) return;
+    void storyTimeRef.current();
+  }, [storyOpen, callView, live, stage2Room, storyRoom]);
+
   /* TASK-450: the hangup (the viewer's own OR the host ending the call)
      IS the way back — JitsiViewer's own toolbar (fullscreen + hangup) is
      the whole control surface, no page buttons under the stage (the
@@ -259,6 +300,7 @@ export default function StageView({
      down and rejoined the room on every tick (ReadingStage's own
      useCallback idiom, markEnded). Setter-only bodies, so [] is exact. */
   const storyEnded = useCallback(() => {
+    storyDismissedRef.current = true; // Heart Field phase 1: their choice holds
     setStoryRoom(null);
     setStoryDomain(null);
   }, []);
@@ -310,6 +352,17 @@ export default function StageView({
           <p style={{ margin: "6px 0 0", whiteSpace: "pre-line", color: "var(--ink-body)", fontSize: ".9rem" }}>{pin.text}</p>
         </div>
       )}
+      {callView === "host" && (
+        <RoomHostControls
+          slug={slug}
+          roomTitle={title}
+          live={live}
+          liveElsewhere={liveElsewhere ?? null}
+          memberShare={!!memberShare}
+          directCallUrl={directCallUrl ?? null}
+          onChanged={(next) => onHostChanged?.(next)}
+        />
+      )}
       <div className={`cl-grid-stage${chatOff ? " cl-grid-stage--no-chat" : ""}`}>
         <div role="region" className="cl-region cl-area-video" data-region="video" aria-label="Video">
           {stage2Room ? (
@@ -349,7 +402,7 @@ export default function StageView({
               />
             </div>
           ) : (
-            <RoomVideoSlot live={live} roomTitle={title} stageWord={stageIsThePlayground(slug) ? "The Playground" : undefined} jitsiDomain={jitsiDomain} liveRoom={liveRoom} door={door} doorPackage={doorPackage} rail={rail} vdoHost={vdoHost} studioRoom={studioRoom} roomKey={roomKey} roster={roster} onCameraMxids={onCameraMxids} stageMxids={stageMxids} cameraDoor={cameraDoor} fullScene={fullScene} fullSceneShowTitle={fullSceneShowTitle} fullSceneStartsAt={fullSceneStartsAt} fullSceneAfterHoursLine={fullSceneAfterHoursLine} />
+            <RoomVideoSlot live={live} roomTitle={title} stageWord={stageIsThePlayground(slug) ? "The Playground" : undefined} jitsiDomain={jitsiDomain} liveRoom={liveRoom} door={door} doorPackage={doorPackage} rail={rail} vdoHost={vdoHost} studioRoom={studioRoom} roomKey={roomKey} roster={roster} onCameraMxids={onCameraMxids} stageMxids={stageMxids} cameraDoor={cameraDoor} fullScene={fullScene} fullSceneShowTitle={fullSceneShowTitle} fullSceneStartsAt={fullSceneStartsAt} fullSceneAfterHoursLine={fullSceneAfterHoursLine} displayName={displayName} callView={callView} allowShare={!!memberShare} nextEvent={readingOnStage ? null : (nextEvent ?? null)} />
           )}
         </div>
         <AfterHoursDoor afterHours={afterHours ?? null} signedIn={signedIn} viewerTier={viewerTier} />

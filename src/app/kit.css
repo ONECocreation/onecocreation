@@ -1080,7 +1080,7 @@
   .lrd-dock{left:8px;right:8px;bottom:8px;width:auto;height:56px}
   .lrd-dock .lrd-strip{display:flex;align-items:center;gap:8px;height:100%;padding:0 6px 0 12px}
   .lrd-dock .lrd-bar,.lrd-dock .lrd-body,.lrd-dock .lrd-back{display:none}
-  .lrd-dock.lrd-grown{height:280px}
+  .lrd-dock.lrd-grown{height:min(72dvh,560px)}
   .lrd-dock.lrd-grown .lrd-strip{display:none}
   .lrd-dock.lrd-grown .lrd-bar{display:flex}
   .lrd-dock.lrd-grown .lrd-body{display:block}
@@ -1152,3 +1152,18 @@
 .kitx-people-quiet{color:var(--muted)}
 .kitx-people-empty{text-align:center;padding:14px 10px}
 .kitx-people-row-open td{border-top-color:var(--info);border-bottom-color:var(--info)}
+
+/* Heart Field phase 1: the call's show/hide switch (rooms and /live), and
+   /live's call frame on phones (the room page's twin lives in classroom.css) */
+.cl-call-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: .84rem;
+  color: var(--ink-body);
+  cursor: pointer;
+}
+.cl-call-toggle input { width: 18px; height: 18px; accent-color: var(--gold-deep); }
+
+@media (max-width:640px){.kit-call-frame.kit-call-room{aspect-ratio:auto;height:min(78dvh,720px);min-height:480px}}

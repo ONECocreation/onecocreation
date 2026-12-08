@@ -10,10 +10,19 @@ import PopupHost from "@/components/PopupHost";
 import { config } from "@/lib/puck-config";
 import { getPuckPage } from "@/lib/puck-store";
 import { TIERS } from "@/lib/entitlement";
-import { getLiveState, roomForSlug, LIVE_SCHEDULE, LIVE_YOUTUBE, liveRoomName } from "@/lib/live";
+import { headers } from "next/headers";
+import { getLiveState, roomForSlug, LIVE_SCHEDULE, LIVE_YOUTUBE } from "@/lib/live";
+import { liveCallRoomName } from "@/lib/live-call-name";
+import { memberRoomName } from "@/lib/member-call-name";
+import { sessionsFromCookieHeader } from "@/lib/member-auth";
+import { operatorFromCookieHeader } from "@/lib/operator-auth";
+import { tierForSubject } from "@/lib/member-tier";
+import { roomGate } from "@/lib/room-access";
+import { SPACE_NAME } from "@/lib/identity-config";
+import { memberShareFor } from "@/lib/site-config-rooms";
 import { getSiteConfig } from "@/lib/site-config";
 import { classesDoor } from "@/lib/classes";
-import JitsiRoom from "@/components/booking/JitsiRoom";
+import RoomCall from "@/components/rooms/RoomCall";
 import { applyLiveToPuck, type LiveDoorLiveProps } from "@/lib/puck-blocks/live-door";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +30,16 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Live — One Cocreation",
 };
+
+/** The visitor's cookie header — null outside a request (a static render,
+ *  the tests' direct page call): read as signed out, never a throw. */
+async function requestCookieHeader(): Promise<string | null> {
+  try {
+    return (await headers()).get("cookie");
+  } catch {
+    return null;
+  }
+}
 
 /**
  * THE LIVE PAGE (TASK-37/S40 lane 2, H13 ruled). Live: what's on, who can
@@ -44,9 +63,32 @@ export default async function LivePage() {
   /* TASK-146: the live door's video embed — same domain/room derivation
    * as the classroom Video vantage, the ONE liveRoomName() helper, never a
    * second invention. TASK-174: any kind embeds — the doors match. */
-  const embed = state.live && room
-    ? { jitsiDomain: (await getSiteConfig()).meeting.jitsiDomain, liveRoom: liveRoomName(state.room!) }
-    : null;
+  /* Heart Field phase 1 (item 8): /live used to mount the live room's call
+     for ANYONE, signed in or not, with the full toolbar. Now the embed
+     follows the room's own gate exactly like the room page: a signed-in
+     visitor the room admits (or an operator) gets the call — the secret
+     name (live-call-name.ts), the member view (muted, camera chosen at
+     prejoin, the safe toolbar) and their chosen name, never an email.
+     Everyone else gets the card below and its "Enter the room" door, which
+     the rooms middleware turns into sign-in. */
+  const cookieHeader = await requestCookieHeader();
+  const session = sessionsFromCookieHeader(cookieHeader)[0] ?? null;
+  const isHost = !!operatorFromCookieHeader(cookieHeader);
+  const switchesForEmbed = await getSiteConfig();
+  let embed: { jitsiDomain: string; liveRoom: string; displayName?: string; callView: "member" | "host"; allowShare: boolean } | null = null;
+  if (state.live && room && (session || isHost)) {
+    const tier = session ? await tierForSubject(`${session.handle}@${session.space}`) : null;
+    const gate = isHost ? "open" : roomGate(room.minTier, { signedIn: !!session, tier });
+    if (gate === "open") {
+      embed = {
+        jitsiDomain: switchesForEmbed.meeting.jitsiDomain,
+        liveRoom: liveCallRoomName(SPACE_NAME, state.room!),
+        displayName: session ? await memberRoomName(session) : "Host",
+        callView: isHost ? "host" : "member",
+        allowShare: memberShareFor(switchesForEmbed.rooms, state.room!),
+      };
+    }
+  }
 
   /* TASK-296 wave B, pair live — PUCK first, mirroring /about
      (page.tsx:68-88): once Love publishes the Puck rebuild (/style/live ->
@@ -98,9 +140,13 @@ export default async function LivePage() {
         {state.live && room ? (
           <>
             {embed && (
-              <div className="kit-call-frame kit-call-tall">
-                <JitsiRoom domain={embed.jitsiDomain} room={embed.liveRoom} height="100%" />
-              </div>
+              <RoomCall
+                domain={embed.jitsiDomain}
+                room={embed.liveRoom}
+                displayName={embed.displayName}
+                callView={embed.callView}
+                allowShare={embed.allowShare}
+              />
             )}
             <div className="card" style={{ padding: "20px 22px" }}>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>

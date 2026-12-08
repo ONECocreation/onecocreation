@@ -10,7 +10,12 @@ import { rosterForRequest } from "@/lib/matrix";
 import { getPin } from "@/lib/room-pins";
 import { getSiteConfig } from "@/lib/site-config";
 import { classesDoor } from "@/lib/classes";
-import { liveRoomName, studioVdoLinks, studioGuestCameraLink } from "@/lib/live";
+import { studioVdoLinks, studioGuestCameraLink } from "@/lib/live";
+import { liveCallRoomName } from "@/lib/live-call-name";
+import { memberRoomName } from "@/lib/member-call-name";
+import { operatorFromCookieHeader } from "@/lib/operator-auth";
+import { SPACE_NAME } from "@/lib/identity-config";
+import { memberShareFor } from "@/lib/site-config";
 import { getStudioDoc } from "@/lib/studio/roster";
 import { studioSceneKind, type StudioSceneId } from "@/lib/studio/scenes";
 import { sessionsFromCookieHeader } from "@/lib/member-auth";
@@ -93,9 +98,27 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
    * feed derives) and threaded down as plain props; without this the video
    * slot would show the embed to a signed-out visitor while the chat below
    * rightly shows the sign-in door. */
-  const session = sessionsFromCookieHeader((await headers()).get("cookie"))[0] ?? null;
+  const cookieHeader = (await headers()).get("cookie");
+  const session = sessionsFromCookieHeader(cookieHeader)[0] ?? null;
   const visitorTier = session ? await tierForSubject(`${session.handle}@${session.space}`) : null;
-  const door = roomGate(room.minTier, { signedIn: !!session, tier: visitorTier });
+  /* Heart Field phase 1 (item 1): Love hosts from HERE. An operator session
+     (the same seat every /a page and /api/admin/* route checks) sees the
+     room open whatever her member tier, gets the host controls, and joins
+     the call in the host view. */
+  const isHost = !!operatorFromCookieHeader(cookieHeader);
+  const door = isHost ? "open" : roomGate(room.minTier, { signedIn: !!session, tier: visitorTier });
+  /* Heart Field phase 1 (item 5): the call's name is derived from the
+     server secret (live-call-name.ts) and handed ONLY to a visitor the
+     room admits — a signed-out or lower-tier visitor's page never carries
+     it. (Before: `liveRoomName(slug)`, a guessable name, rode every
+     visitor's HTML.) */
+  const liveRoom = door === "open" ? liveCallRoomName(SPACE_NAME, slug) : undefined;
+  /* item 6: the name the call shows — the member's chosen name, never an
+     email (member-call-name.ts / call-name.ts). */
+  const callName = session ? await memberRoomName(session) : isHost ? "Host" : undefined;
+  /* item 4: may members share their screen here (the saved per-room switch,
+     else the room's default — off). */
+  const memberShare = memberShareFor(switches.rooms, slug);
   /* TASK-236 (0018.06.23 a₿): the SAME signedIn/tier feed the after-hours
    * door's own gate (AfterHoursDoor, a Stage region) — its target room is a
    * DIFFERENT room than this one, so it can't reuse `door` above; it reuses
@@ -231,7 +254,11 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
           kind={room.kind}
           pin={pin}
           jitsiDomain={switches.meeting.jitsiDomain}
-          liveRoom={liveRoomName(slug)}
+          liveRoom={liveRoom}
+          displayName={callName}
+          callView={isHost ? "host" : "member"}
+          memberShare={memberShare}
+          directCallUrl={isHost && liveRoom ? `https://${switches.meeting.jitsiDomain}/${liveRoom}` : null}
           door={door}
           doorPackage={doorPackage}
           roster={roster}

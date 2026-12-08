@@ -1,5 +1,5 @@
 import Link from "next/link";
-import JitsiRoom from "@/components/booking/JitsiRoom";
+import RoomCall from "@/components/rooms/RoomCall";
 import { CLASSES_URL } from "@/lib/classes";
 
 /**
@@ -41,6 +41,12 @@ export interface LiveDoorLiveProps {
 export interface LiveDoorEmbedProps {
   jitsiDomain: string;
   liveRoom: string;
+  /** Heart Field phase 1 (item 8): the visitor's call name (never an
+   *  email), their view, and the room's share switch — set by /live only
+   *  for a signed-in visitor the room admits */
+  displayName?: string;
+  callView?: "member" | "host";
+  allowShare?: boolean;
 }
 
 export interface LiveDoorInjected {
@@ -82,9 +88,13 @@ export function createLiveDoor() {
         {live ? (
           <>
             {embed && (
-              <div className="kit-call-frame kit-call-tall">
-                <JitsiRoom domain={embed.jitsiDomain} room={embed.liveRoom} height="100%" />
-              </div>
+              <RoomCall
+                domain={embed.jitsiDomain}
+                room={embed.liveRoom}
+                displayName={embed.displayName}
+                callView={embed.callView ?? "member"}
+                allowShare={!!embed.allowShare}
+              />
             )}
             <div className="card" style={{ padding: "20px 22px" }}>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>

@@ -1,4 +1,5 @@
 import { createHash } from "crypto";
+import { chatLabel } from "./call-name.ts";
 import { cache } from "react";
 import { tierSatisfies, type Tier } from "./entitlement";
 import { ROOMS, type MatrixRoom } from "./matrix-rooms";
@@ -140,6 +141,12 @@ export async function ensureDisplayName(
   accessToken: string,
   mxid: string,
   name: string,
+  /** Heart Field phase 1 (item 6): when may a name ALREADY on the account
+   *  be replaced? Absent = never (the T-133 rule). The login route passes
+   *  "it isn't fit to show" (an email, an email's local part) and, for an
+   *  email member, "it isn't their current profile name" — the site is
+   *  the only place an email member names themself. */
+  replace?: (current: string) => boolean,
 ): Promise<{ ok: true; set: boolean } | { ok: false; reason: string }> {
   const base = homeserver.replace(/\/$/, "");
   const url = `${base}/_matrix/client/v3/profile/${encodeURIComponent(mxid)}/displayname`;
@@ -148,7 +155,7 @@ export async function ensureDisplayName(
     if (cur.ok) {
       const data = (await cur.json().catch(() => ({}))) as { displayname?: unknown };
       if (typeof data.displayname === "string" && data.displayname.trim()) {
-        return { ok: true, set: false };
+        if (!replace || !replace(data.displayname) || data.displayname === name) return { ok: true, set: false };
       }
     }
     const put = await fetch(url, {
@@ -371,7 +378,8 @@ export async function roomRoster(
   if (!res.ok) return { ok: false, reason: res.reason };
   const joined = (res.data as { joined?: Record<string, { display_name?: string }> }).joined ?? {};
   const names = Object.entries(joined).map(
-    ([mxid, info]) => info.display_name || mxid.slice(1, mxid.indexOf(":")),
+    /* Heart Field phase 1 (item 6): the same never-an-email label the room shows */
+    ([mxid, info]) => chatLabel(info.display_name || null, mxid),
   );
   /* one bounded presence batch over the joined list; a refused lookup is
      null, and souls past the cap simply carry no presence (the desk reads

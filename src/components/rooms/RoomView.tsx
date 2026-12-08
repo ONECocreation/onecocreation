@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { chatLabel } from "@/lib/call-name";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { signInDoorLine, signInDoorHref, packageDoorLine } from "@/lib/room-access";
 import { HEART_FIELD_URL } from "@/lib/classes";
@@ -468,7 +469,8 @@ export default function RoomView({ slug, alias, title, kind }: Props) {
         )}
         {msgs.map((m) => {
           const teacher = TEACHERS.has(localOf(m.sender));
-          const label = names[m.sender] || m.name;
+          /* Heart Field phase 1 (item 6): never an email — call-name.ts's one rule */
+          const label = chatLabel(names[m.sender] || null, m.sender);
           return (
             <div key={m.id} style={{ display: "flex", gap: 12, maxWidth: 680 }}>
               <div style={{ width: 38, height: 38, borderRadius: "50%", flex: "none", display: "grid", placeItems: "center", color: "#fff", fontFamily: "var(--serif)", background: avaOf(m.sender) }}>

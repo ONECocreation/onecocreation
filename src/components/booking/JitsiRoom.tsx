@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { cartridge } from "@/brand/cartridge";
 import { useClassesDoor } from "@/lib/use-classes-door";
+import { memberCallOverwrite, hostCallOverwrite } from "@/lib/call-config";
 
 /**
  * The meeting, held ON the site (Admiral, 0018.05.17): the jitsi room rides
@@ -43,6 +44,9 @@ declare global {
     JitsiMeetExternalAPI?: new (domain: string, opts: Record<string, unknown>) => {
       addListener: (ev: string, cb: (data: JitsiWireEventData) => void) => void;
       dispose: () => void;
+      /* Heart Field phase 1: the External API's command door — used for
+         `overwriteConfig` (a live toolbar change without a rejoin). */
+      executeCommand?: (command: string, ...args: unknown[]) => void;
     };
   }
 }
@@ -88,6 +92,9 @@ export function jitsiEmbedOptions({
   markUrl,
   origin,
   guestView,
+  callView,
+  allowShare,
+  toolbarAlwaysVisible,
 }: {
   room: string;
   parentNode: HTMLElement | null;
@@ -96,7 +103,20 @@ export function jitsiEmbedOptions({
   origin: string;
   /** TASK-477: true only for the /reading guest mounts. */
   guestView?: boolean;
+  /** Heart Field phase 1: the room call's two views (call-config.ts).
+   *  Absent = every pre-existing caller, byte-identical. */
+  callView?: "member" | "host";
+  /** member view only: may members share their screen in this room? */
+  allowShare?: boolean;
+  /** the per-person toolbar show/hide (toolbarConfig.alwaysVisible) */
+  toolbarAlwaysVisible?: boolean;
 }): Record<string, unknown> {
+  const callOverwrite =
+    callView === "member"
+      ? memberCallOverwrite({ allowShare: !!allowShare, toolbarAlwaysVisible: !!toolbarAlwaysVisible })
+      : callView === "host"
+        ? hostCallOverwrite({ toolbarAlwaysVisible: !!toolbarAlwaysVisible })
+        : {};
   return {
     roomName: room,
     parentNode,
@@ -108,6 +128,7 @@ export function jitsiEmbedOptions({
       disableDeepLinking: true,
       defaultLogoUrl: markUrl,
       ...(guestView ? { toolbarButtons: GUEST_TOOLBAR_BUTTONS } : {}),
+      ...callOverwrite,
     },
     interfaceConfigOverwrite: {
       SHOW_JITSI_WATERMARK: false,
@@ -278,6 +299,9 @@ export default function JitsiRoom({
   guestView,
   onHostVideo,
   onJoined,
+  callView,
+  allowShare,
+  toolbarAlwaysVisible,
 }: {
   domain: string;
   room: string;
@@ -310,8 +334,29 @@ export default function JitsiRoom({
    *  prejoin screen, and the book picture must never hide its Join
    *  button. Every other caller leaves this unset. */
   onJoined?: (joined: boolean) => void;
+  /** Heart Field phase 1: the room stage's call view — "member" (muted,
+   *  camera off until chosen, the safe toolbar) or "host" (Love, from an
+   *  operator session: the full toolbar, straight in). Every other caller
+   *  leaves it unset and is unaffected. */
+  callView?: "member" | "host";
+  /** member view: may members share their screen? A change while in the
+   *  call is pushed through `overwriteConfig` — no rejoin. */
+  allowShare?: boolean;
+  /** the per-person toolbar show/hide, pushed the same way. */
+  toolbarAlwaysVisible?: boolean;
 }) {
   const holder = useRef<HTMLDivElement>(null);
+  /* Heart Field phase 1: the call's live switches are READ at boot through
+     refs, never boot-effect dependencies — flipping one must not tear the
+     call down and rejoin. The effect below pushes changes into the running
+     call instead. */
+  const apiRef = useRef<{ executeCommand?: (command: string, ...args: unknown[]) => void } | null>(null);
+  const shareRef = useRef(allowShare);
+  const toolbarRef = useRef(toolbarAlwaysVisible);
+  useEffect(() => {
+    shareRef.current = allowShare;
+    toolbarRef.current = toolbarAlwaysVisible;
+  });
   const [state, setState] = useState<"loading" | "live" | "ended" | "failed">("loading");
   /* block 976,021: "The community" hides while Classes is off */
   const classesHref = useClassesDoor();
@@ -339,9 +384,13 @@ export default function JitsiRoom({
           markUrl,
           origin: siteOrigin(),
           guestView,
+          callView,
+          allowShare: shareRef.current,
+          toolbarAlwaysVisible: toolbarRef.current,
         }),
       );
       api = a;
+      apiRef.current = a;
       setState("live");
       /* TASK-488: a fresh boot always starts on the prejoin screen */
       onJoined?.(false);
@@ -407,10 +456,37 @@ export default function JitsiRoom({
     }
     return () => {
       live = false;
+      apiRef.current = null;
       api?.dispose();
       if (hostVideoTimeout) clearTimeout(hostVideoTimeout);
     };
-  }, [domain, room, displayName, onEnded, guestView, onHostVideo, onJoined]);
+  }, [domain, room, displayName, onEnded, guestView, onHostVideo, onJoined, callView]);
+
+  /* Heart Field phase 1: Love's "Members may share screen" switch and the
+     member's own toolbar show/hide reach a call already in progress
+     through the External API's `overwriteConfig` (toolbarButtons,
+     mainToolbarButtons and toolbarConfig are all on 9365's overwritable
+     list). Only the keys that can change are sent. If a Jitsi build ever
+     ignores it, the next join boots with the new settings anyway. */
+  useEffect(() => {
+    if (!callView || !apiRef.current?.executeCommand) return;
+    const full = jitsiEmbedOptions({
+      room,
+      parentNode: null,
+      markUrl: "",
+      origin: "",
+      callView,
+      allowShare,
+      toolbarAlwaysVisible,
+    }).configOverwrite as Record<string, unknown>;
+    const push: Record<string, unknown> = { toolbarConfig: full.toolbarConfig, mainToolbarButtons: full.mainToolbarButtons };
+    if (callView === "member") push.toolbarButtons = full.toolbarButtons;
+    try {
+      apiRef.current.executeCommand("overwriteConfig", push);
+    } catch {
+      /* an older build without the command — the next join carries it */
+    }
+  }, [callView, allowShare, toolbarAlwaysVisible, room]);
 
   if (state === "ended") {
     return (

@@ -1,5 +1,7 @@
 "use client";
 
+import { chatLabel } from "@/lib/call-name";
+
 /**
  * WHO'S HERE — ONLINE ONLY, ONE READ PER OPEN (TASK-184, 0018.06.18 a₿ ·
  * the 429 hunt; born TASK-149 as the online-only roster). The roster +
@@ -75,7 +77,8 @@ export function soulsOnline(
     .filter(([mxid]) => isOnline(presence[mxid]))
     .map(([mxid, m]) => {
       const display = typeof m.display_name === "string" ? m.display_name.trim() : "";
-      return { mxid, name: display || handleOf(mxid) };
+      /* Heart Field phase 1 (item 6): never an email (call-name.ts) */
+      return { mxid, name: chatLabel(display || null, mxid) };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }

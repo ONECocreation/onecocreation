@@ -16,6 +16,8 @@ import {
 } from "@/lib/room-access";
 import { soulsOnline, handleOf, type RosterResult, type Soul } from "./RoomPresence";
 import SceneFrame from "./SceneFrame";
+import NextEventCard, { type StageEvent } from "./NextEventCard";
+import CallToolbarToggle, { useToolbarPref } from "./CallToolbarToggle";
 import type { StudioSceneId } from "@/lib/studio/scenes";
 
 /**
@@ -245,6 +247,9 @@ export default function RoomVideoSlot({
   fullSceneStartsAt,
   fullSceneAfterHoursLine,
   stageWord = "The stage",
+  callView,
+  allowShare,
+  nextEvent,
 }: {
   live: boolean;
   roomTitle: string;
@@ -314,7 +319,19 @@ export default function RoomVideoSlot({
    *  Field and the Playground rooms (reading-room.ts's
    *  stageIsThePlayground); every other room keeps "The stage". */
   stageWord?: string;
+  /** Heart Field phase 1 (items 1, 3, 4): which view of the call this
+   *  viewer gets — "member" (muted, camera chosen at prejoin, the safe
+   *  toolbar) or "host" (Love: full toolbar, straight in). Absent = the
+   *  pre-phase-1 embed, byte-identical (tests/stage-shows-the-studio). */
+  callView?: "member" | "host";
+  /** member view: may members share their screen in this room now */
+  allowShare?: boolean;
+  /** Heart Field phase 1 (item 7): what's next on this stage when it's
+   *  dark. Absent/null = the room's honest "dark until live" line. */
+  nextEvent?: StageEvent | null;
 }) {
+  /* Heart Field phase 1 (item 3): the per-person toolbar show/hide */
+  const [toolbarShown, setToolbarShown] = useToolbarPref();
   const canEmbed = live && !!jitsiDomain && !!liveRoom;
   /* the room's own slug, derived from the registry by title (the title
      itself comes from the same registry at the page) */
@@ -444,9 +461,18 @@ export default function RoomVideoSlot({
         </div>
       ) : canEmbed ? (
         <div>
-          <div className="cl-stage-embed kit-call-tall">
-            <JitsiRoom domain={jitsiDomain!} room={liveRoom!} displayName={displayName} height="100%" />
+          <div className={`cl-stage-embed kit-call-tall${callView ? " cl-call-frame" : ""}`}>
+            <JitsiRoom
+              domain={jitsiDomain!}
+              room={liveRoom!}
+              displayName={displayName}
+              height="100%"
+              callView={callView}
+              allowShare={allowShare}
+              toolbarAlwaysVisible={callView ? toolbarShown : undefined}
+            />
           </div>
+          {callView && <CallToolbarToggle shown={toolbarShown} onChange={setToolbarShown} />}
           <p style={{ margin: "0 0 12px", color: "var(--ink-body)", fontSize: ".9rem" }}>
             <LiveLine roomTitle={roomTitle} stageWord={stageWord} />
           </p>
@@ -469,6 +495,11 @@ export default function RoomVideoSlot({
                 </Link>
               )}
             </div>
+          ) : nextEvent !== undefined ? (
+            /* Heart Field phase 1 (item 7): the next-event card — the
+               room page always threads `nextEvent` (null = nothing on the
+               calendar, the card keeps the honest dark line) */
+            <NextEventCard event={nextEvent} stageWord={stageWord} />
           ) : (
             <p style={{ margin: 0, color: "var(--muted)", fontSize: ".86rem", maxWidth: 340 }}>
               {stageWord} is dark until this room goes live — the door lights right here when it does.
