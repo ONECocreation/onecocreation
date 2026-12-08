@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { cartridge } from "@/brand/cartridge";
 import { useClassesDoor } from "@/lib/use-classes-door";
 import { memberCallOverwrite, hostCallOverwrite } from "@/lib/call-config";
+import { nextShareOrder, shouldStopMyShare, moderatorIdsFromRoomsInfo, type ShareStopReason } from "@/lib/share-arbiter";
 
 /**
  * The meeting, held ON the site (Admiral, 0018.05.17): the jitsi room rides
@@ -37,6 +38,8 @@ interface JitsiWireEventData {
   role?: string;
   mediaType?: string;
   isMuted?: boolean;
+  /** round 2: `contentSharingParticipantsChanged` carries the ids sharing */
+  data?: unknown;
 }
 
 declare global {
@@ -47,6 +50,8 @@ declare global {
       /* Heart Field phase 1: the External API's command door — used for
          `overwriteConfig` (a live toolbar change without a rejoin). */
       executeCommand?: (command: string, ...args: unknown[]) => void;
+      /* round 2: each participant's role (one screen share at a time) */
+      getRoomsInfo?: () => Promise<unknown>;
     };
   }
 }
@@ -302,6 +307,7 @@ export default function JitsiRoom({
   callView,
   allowShare,
   toolbarAlwaysVisible,
+  onShareStopped,
 }: {
   domain: string;
   room: string;
@@ -344,6 +350,10 @@ export default function JitsiRoom({
   allowShare?: boolean;
   /** the per-person toolbar show/hide, pushed the same way. */
   toolbarAlwaysVisible?: boolean;
+  /** round 2 (one screen share at a time, share-arbiter.ts): told when
+   *  this MEMBER page stopped its own share because Love or a newer
+   *  sharer took over — the parent says so under the frame. */
+  onShareStopped?: (reason: ShareStopReason) => void;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   /* Heart Field phase 1: the call's live switches are READ at boot through
@@ -353,9 +363,11 @@ export default function JitsiRoom({
   const apiRef = useRef<{ executeCommand?: (command: string, ...args: unknown[]) => void } | null>(null);
   const shareRef = useRef(allowShare);
   const toolbarRef = useRef(toolbarAlwaysVisible);
+  const shareStoppedRef = useRef(onShareStopped);
   useEffect(() => {
     shareRef.current = allowShare;
     toolbarRef.current = toolbarAlwaysVisible;
+    shareStoppedRef.current = onShareStopped;
   });
   const [state, setState] = useState<"loading" | "live" | "ended" | "failed">("loading");
   /* block 976,021: "The community" hides while Classes is off */
@@ -395,6 +407,35 @@ export default function JitsiRoom({
       /* TASK-488: a fresh boot always starts on the prejoin screen */
       onJoined?.(false);
       if (onJoined) a.addListener("videoConferenceJoined", () => { if (live) onJoined(true); });
+
+      /* round 2: ONE SCREEN SHARE AT A TIME (share-arbiter.ts). A member
+         page stops its OWN share when Love (a moderator) shares too, or a
+         newer member share arrives. 9365 can't stop someone else's share,
+         so every one of our member pages looks after its own. The host
+         page never stops hers. */
+      if (callView === "member") {
+        let selfId: string | null = null;
+        let order: string[] = [];
+        a.addListener("videoConferenceJoined", (data) => { selfId = hostEventParticipantId(data) || null; });
+        a.addListener("contentSharingParticipantsChanged", (data) => {
+          const now = Array.isArray(data.data) ? data.data.map(String) : [];
+          order = nextShareOrder(order, now);
+          if (!selfId || !order.includes(selfId) || order.length < 2) return;
+          const snapshot = [...order];
+          const rolesP = a.getRoomsInfo ? a.getRoomsInfo().catch(() => null) : Promise.resolve(null);
+          void rolesP.then((info) => {
+            if (!live) return;
+            const reason = shouldStopMyShare({ selfId, order: snapshot, moderatorIds: moderatorIdsFromRoomsInfo(info), selfIsHost: false });
+            if (!reason) return;
+            try {
+              a.executeCommand?.("toggleShareScreen", { enable: false });
+            } catch {
+              /* an older build — nothing more we can do from here */
+            }
+            shareStoppedRef.current?.(reason);
+          });
+        });
+      }
       // both farewell paths land HERE, not on jit.si
       a.addListener("readyToClose", () => { if (live) { setState("ended"); onJoined?.(false); onEnded?.(); } });
       a.addListener("videoConferenceLeft", () => { if (live) { setState("ended"); onJoined?.(false); onEnded?.(); } });

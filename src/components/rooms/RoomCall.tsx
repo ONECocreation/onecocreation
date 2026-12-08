@@ -1,7 +1,9 @@
 "use client";
 
 import JitsiRoom from "@/components/booking/JitsiRoom";
+import { useState } from "react";
 import CallToolbarToggle, { useToolbarPref } from "./CallToolbarToggle";
+import { shareStopNote } from "@/lib/share-arbiter";
 
 /**
  * A room's live call outside the room page (Heart Field phase 1, item 8:
@@ -27,6 +29,7 @@ export default function RoomCall({
   frameClass?: string;
 }) {
   const [toolbarShown, setToolbarShown] = useToolbarPref();
+  const [shareNote, setShareNote] = useState<string | null>(null);
   return (
     <>
       <div className={frameClass}>
@@ -38,9 +41,11 @@ export default function RoomCall({
           callView={callView}
           allowShare={allowShare}
           toolbarAlwaysVisible={toolbarShown}
+          onShareStopped={callView === "member" ? (r) => setShareNote(shareStopNote(r)) : undefined}
         />
       </div>
       <CallToolbarToggle shown={toolbarShown} onChange={setToolbarShown} />
+      {shareNote && <p className="cl-share-note" role="status">{shareNote}</p>}
     </>
   );
 }

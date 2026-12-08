@@ -19,9 +19,9 @@
  *
  * The toolbar's show/hide (ruling 3) is `toolbarConfig.alwaysVisible`,
  * chosen per person and kept in that browser's localStorage. Default:
- * ALWAYS SHOWN on phones (a tap to bring the bar back is what hid raise
- * hand from people), AUTO-HIDE on desktop (the Jitsi default; the bar
- * comes back on mouse move). pac can flip either default here.
+ * ALWAYS SHOWN on every device (pac's decision 1, round 2, 2026-12-08:
+ * "always show the buttons by default"); a member can still choose
+ * "hide when idle" with our switch, remembered per person.
  */
 
 /** The member toolbar: the /reading guest list (JitsiRoom.tsx's
@@ -113,10 +113,12 @@ export function hostCallOverwrite(opts: { toolbarAlwaysVisible: boolean }): Reco
 export const TOOLBAR_PREF_KEY = "oc-call-toolbar";
 export type ToolbarPref = "shown" | "auto";
 
-/** Phones: shown. Desktop: auto. 640px is the house's phone line (kit.css). */
+/** 640px is the house's phone line (kit.css). Round 2: the default no
+ *  longer depends on it — shown everywhere (pac's decision 1). */
 export const PHONE_MAX_WIDTH = 640;
-export function defaultToolbarPref(viewportWidth: number): ToolbarPref {
-  return viewportWidth <= PHONE_MAX_WIDTH ? "shown" : "auto";
+export function defaultToolbarPref(_viewportWidth: number): ToolbarPref {
+  void _viewportWidth;
+  return "shown";
 }
 
 /** A stored value, read honestly: anything but the two words = no choice. */

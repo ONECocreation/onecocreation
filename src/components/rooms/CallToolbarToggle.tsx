@@ -11,10 +11,10 @@ import { TOOLBAR_PREF_KEY, toolbarAlwaysVisible, type ToolbarPref } from "@/lib/
  * show the call buttons" sets Jitsi's `toolbarConfig.alwaysVisible`; off
  * lets Jitsi fade the bar as usual. The choice is kept per person in this
  * browser's localStorage (`oc-call-toolbar`); until they choose: always
- * shown on phones, auto on desktop (call-config.ts's defaults).
+ * shown, on every device (pac's decision 1, round 2; call-config.ts).
  *
- * First paint is the desktop default (no window on the server); the real
- * value settles right after mount, before the call has booted far.
+ * First paint is the default (shown; no window on the server); a saved
+ * "hide when idle" settles right after mount, before the call has booted.
  */
 const CHANGED = "oc-call-toolbar-change";
 /* a choice that couldn't be saved (private mode) still holds for this visit */
@@ -42,7 +42,7 @@ function snapshot(): boolean {
 }
 
 export function useToolbarPref(): [boolean, (shown: boolean) => void] {
-  const shown = useSyncExternalStore(subscribe, snapshot, () => false);
+  const shown = useSyncExternalStore(subscribe, snapshot, () => true);
   const choose = useCallback((next: boolean) => {
     const v: ToolbarPref = next ? "shown" : "auto";
     unsaved = v;
@@ -60,7 +60,9 @@ export default function CallToolbarToggle({ shown, onChange }: { shown: boolean;
   return (
     <label className="cl-call-toggle">
       <input type="checkbox" checked={shown} onChange={(e) => onChange(e.target.checked)} />
-      <span>{shown ? "Call buttons: always shown" : "Call buttons: hide when idle"}</span>
+      {/* round 2 (pac's mark on pair 10): ONE fixed label — the box says
+          on/off; the words never swap under the person's finger */}
+      <span>Always show the call buttons</span>
     </label>
   );
 }

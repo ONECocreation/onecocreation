@@ -18,6 +18,7 @@ import { soulsOnline, handleOf, type RosterResult, type Soul } from "./RoomPrese
 import SceneFrame from "./SceneFrame";
 import NextEventCard, { type StageEvent } from "./NextEventCard";
 import CallToolbarToggle, { useToolbarPref } from "./CallToolbarToggle";
+import { shareStopNote } from "@/lib/share-arbiter";
 import type { StudioSceneId } from "@/lib/studio/scenes";
 
 /**
@@ -332,6 +333,9 @@ export default function RoomVideoSlot({
 }) {
   /* Heart Field phase 1 (item 3): the per-person toolbar show/hide */
   const [toolbarShown, setToolbarShown] = useToolbarPref();
+  /* round 2: one screen share at a time — our words when this member's
+     own share stopped because Love or a newer sharer took over */
+  const [shareNote, setShareNote] = useState<string | null>(null);
   const canEmbed = live && !!jitsiDomain && !!liveRoom;
   /* the room's own slug, derived from the registry by title (the title
      itself comes from the same registry at the page) */
@@ -470,9 +474,11 @@ export default function RoomVideoSlot({
               callView={callView}
               allowShare={allowShare}
               toolbarAlwaysVisible={callView ? toolbarShown : undefined}
+              onShareStopped={callView === "member" ? (r) => setShareNote(shareStopNote(r)) : undefined}
             />
           </div>
           {callView && <CallToolbarToggle shown={toolbarShown} onChange={setToolbarShown} />}
+          {shareNote && <p className="cl-share-note" role="status">{shareNote}</p>}
           <p style={{ margin: "0 0 12px", color: "var(--ink-body)", fontSize: ".9rem" }}>
             <LiveLine roomTitle={roomTitle} stageWord={stageWord} />
           </p>
