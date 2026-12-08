@@ -62,7 +62,8 @@ describe("the 409 wording — plain, no em dash (block 968,624)", () => {
     for (const rel of [
       "src/components/door/SignInCard.tsx",
       "src/components/door/DoorSheet.tsx",
-      "src/components/welcome/WelcomeFlow.tsx",
+      /* block 979,3xx: the welcome claim form moved into the shared field */
+      "src/components/me/NameClaimField.tsx",
     ]) {
       const src = readFileSync(path.join(__dirname, "..", rel), "utf8");
       const fallbacks = [...src.matchAll(/\?\? "([^"]*claimed[^"]*)"/g)].map((m) => m[1]);
