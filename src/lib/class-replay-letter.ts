@@ -4,7 +4,6 @@ import { loadPaidAudience } from "@/lib/paid-letters";
 import { queueTestCopy } from "@/lib/test-send";
 import { sendLetterToList } from "@/lib/list-send";
 import { hourlyCap } from "@/lib/mail";
-import { READING_COVER_SRC } from "@/lib/reading-cover";
 import { LOVE_SIGN_OFF } from "@/lib/reading-week-drafts";
 import { TIERS, type Tier } from "@/lib/entitlement";
 import type { MatrixRoom } from "@/lib/matrix-rooms";
@@ -42,12 +41,9 @@ import { setLetterState, slugOf } from "@/lib/class-archive";
  * never widened to the list (the paid-letters rule).
  */
 
-/* Love's own cover, the replays catch-up letter's hero too. (YouTube's
-   4:3 poster frame letterboxes a 16:9 video with black bars in mail.) A
-   site path: the mail shell makes it absolute (lib/mail.ts abs()). */
-export function replayHeroUrl(): string {
-  return READING_COVER_SRC;
-}
+/* No hero picture in the draft: the house's only letter cover is the
+   weekly reading's book cover, which would mislabel a class. Love adds a
+   picture in the Letters room if she wants one (a `!hero:` line). */
 
 export function draftWords(cls: ClassRecord, room: MatrixRoom): { subject: string; body: string } {
   return replayLetterWords({
@@ -58,7 +54,6 @@ export function draftWords(cls: ClassRecord, room: MatrixRoom): { subject: strin
     startsAtMs: cls.startsAtMs,
     tz: cls.tz,
     description: cls.description,
-    heroUrl: replayHeroUrl(),
     signOff: LOVE_SIGN_OFF,
   });
 }

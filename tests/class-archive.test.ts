@@ -264,6 +264,16 @@ describe("the replay letter's draft words (Love's to edit)", () => {
     expect(html).not.toContain("!hero:");
     expect(html).toMatch(/<img src="[^"]*\/images\/reading-love-cover\.jpg"/);
   });
+  it("with no hero (the draft's default) the pink pill still renders in the plain shell", async () => {
+    const { letterHtml } = await import("@/lib/letters");
+    const plain = replayLetterWords({ title: "Heart", roomTitle: "The Heart Field", roomSlug: "heart-field", classId: "2026-12-10-heart", startsAtMs: at("2026-12-11T01:00:00Z"), tz: DENVER, signOff: "Smiles" });
+    expect(plain.body).not.toContain("!hero:");
+    const html = letterHtml(plain.body, { unsubscribeUrl: "https://site.example.invalid/api/unsubscribe" });
+    expect(html).toContain("Watch the replay");
+    expect(html).toMatch(/#C56E8B/i);
+    expect(html).not.toContain("!pill:");
+  });
+
   it("one letter key per class, a valid slug", () => {
     expect(replayLetterKey("heart-field", "2026-12-10-opening-the-heart")).toMatch(/^[a-z0-9-]+$/);
   });
