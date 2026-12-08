@@ -361,7 +361,10 @@ describe("the design-drift theme contract — kit.css carries exactly the RULED 
        T-603 (K182, the Desk's A on card 971566) adds two more stems for the
        Q&A questions: kitx-form (the -col form column) and kitx-qa (the
        -rows/-answered/-panel/-quote/-count/-show/-toggle/-actions/-stage
-       rules) - kit.css, tokens only. */
+       rules) - kit.css, tokens only.
+       Block 979,231 (pac: sort and filter the People room) adds one stem,
+       kitx-people (the /a/people table, its filters and sort arrows) -
+       kit.css, tokens only. */
     expect(unique).toEqual(
       [
         ".kitx-actions",
@@ -378,6 +381,7 @@ describe("the design-drift theme contract — kit.css carries exactly the RULED 
         ".kitx-letter",
         ".kitx-mark",
         ".kitx-pane",
+        ".kitx-people",
         ".kitx-photo",
         ".kitx-player",
         ".kitx-qa",

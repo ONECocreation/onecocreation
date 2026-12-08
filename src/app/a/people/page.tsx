@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { glassCard, field } from "@/components/console/glass";
+import PeopleTable from "./PeopleTable";
 
 interface Person {
   member: string;
@@ -14,7 +15,10 @@ interface Person {
 const subjectOf = (p: Person) => (p.kind === "email" ? `${p.member}@email` : p.member);
 
 /** PEOPLE — who's in the field: purchases held, sessions booked. Sign-in
- *  tracking and class progress land with their rails (shown honestly as none). */
+ *  tracking and class progress land with their rails (shown honestly as none).
+ *  Block 979,231: the table sorts and filters on the client (PeopleTable,
+ *  rules in src/lib/people-table.ts); newest purchase first by default.
+ *  The search box below is the member filter. */
 export default function PeopleRoom() {
   const [people, setPeople] = useState<Person[] | null>(null);
   const [denied, setDenied] = useState(false);
@@ -41,13 +45,6 @@ export default function PeopleRoom() {
     );
   if (people === null) return <p className="p-6 text-sm" style={{ color: "var(--muted)" }}>reading the field…</p>;
 
-  const shown = people.filter((p) => p.member.toLowerCase().includes(q.toLowerCase()));
-
-  const td: React.CSSProperties = {
-    background: "var(--glass)", padding: "8px 10px", verticalAlign: "middle",
-    borderTop: "1px solid rgba(255,255,255,.9)", borderBottom: "1px solid rgba(139,118,196,.16)",
-  };
-
   return (
     <div className="p-6 text-sm" style={{ color: "var(--ink)" }}>
       <label htmlFor="people-search" style={{ display: "block", margin: "0 0 4px 2px", fontSize: ".72rem", color: "var(--muted)" }}>
@@ -58,34 +55,14 @@ export default function PeopleRoom() {
       {people.length === 0 ? (
         <p style={{ color: "var(--muted)" }}>No members known yet. Signups and purchases land here.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px]" style={{ borderCollapse: "separate", borderSpacing: "0 6px", fontSize: ".82rem" }}>
-            <thead>
-              <tr>
-                {["member", "door", "packages held", "sessions", "last purchase", "last sign-in", "class progress"].map((h) => (
-                  <th key={h} style={{ fontSize: ".6rem", letterSpacing: ".1em", textTransform: "uppercase",
-                    color: "var(--muted)", textAlign: "left", padding: "0 10px", fontWeight: 600 }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((p) => (
-                <tr key={`${p.member}-${p.kind}`} onClick={() => setOpenRow(openRow === p.member ? null : p.member)} style={{ cursor: "pointer" }}>
-                  <td style={{ ...td, borderRadius: "12px 0 0 12px", borderLeft: "1px solid rgba(139,118,196,.16)", fontWeight: 700, color: "var(--ink-strong)" }}>{p.member}</td>
-                  <td style={td}>{p.kind}</td>
-                  <td style={td}>
-                    {p.packages.length ? p.packages.join(", ") : "none"}
-                  </td>
-                  <td style={td}>{p.sessions || "none"}</td>
-                  <td style={td}>
-                    {p.lastOrderMs ? new Date(p.lastOrderMs).toLocaleDateString() : "none"}
-                  </td>
-                  <td style={{ ...td, color: "var(--muted)" }}>none</td>
-                  <td style={{ ...td, borderRadius: "0 12px 12px 0", borderRight: "1px solid rgba(139,118,196,.16)", color: "var(--muted)" }}>none</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div>
+          <PeopleTable
+            people={people}
+            member={q}
+            onMemberChange={setQ}
+            openRow={openRow}
+            onRowClick={(p) => setOpenRow(openRow === p.member ? null : p.member)}
+          />
           {openRow && (
             <div className="mt-3" style={glassCard}>
               <b style={{ fontSize: ".75rem", textTransform: "uppercase", color: "var(--info)" }}>Merge accounts: {openRow}</b>
@@ -96,14 +73,14 @@ export default function PeopleRoom() {
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <select value={mergeTarget} onChange={(e) => setMergeTarget(e.target.value)} className="console-field" style={field}>
                   <option value="">merge with…</option>
-                  {shown.filter((x) => x.member !== openRow).map((x) => (
+                  {people.filter((x) => x.member !== openRow).map((x) => (
                     <option key={subjectOf(x)} value={subjectOf(x)}>{x.member} ({x.kind})</option>
                   ))}
                 </select>
                 <button
                   disabled={!mergeTarget}
                   onClick={async () => {
-                    const me = shown.find((x) => x.member === openRow);
+                    const me = people.find((x) => x.member === openRow);
                     if (!me) return;
                     const res = await fetch("/api/admin/people/merge", {
                       method: "POST",

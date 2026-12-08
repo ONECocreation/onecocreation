@@ -1061,3 +1061,42 @@
 .kit-page-hero-inner{position:relative;z-index:2;padding:64px 22px 60px}
 .kit-page-hero-lead{max-width:460px;margin:18px auto 0;font-size:1.05rem}
 .kit-page-hero-words{max-width:680px;margin:0 auto}
+
+/* ── PEOPLE ROOM TABLE (block 979,231) ─────────────────────────────
+   /a/people (src/app/a/people/PeopleTable.tsx): sortable headers, the
+   Filters fold, the "N of M shown" line, and the glass rows the page used
+   to write inline (moved here, so the page's style objects went down).
+   Tokens and color-mix() of one token only; no typeface, no new token.
+   The sort arrow is drawn with borders, not a glyph (the T-622 words law).
+   Selectors carry one more class or tag than globals.css's `.mgmt-body
+   select` / `.mgmt-body button:not(.kit-btn)` shell rules, so the fields
+   stay lit paper like the search box and the headers stay plain. */
+.kitx-people-filters{background:var(--glass);border:1px solid var(--glass-edge);border-radius:18px;padding:10px 16px;margin:0 0 10px}
+.kitx-people-summary{cursor:pointer;font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--info);padding:4px 0}
+.kitx-people-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px;padding:10px 0 4px}
+.kitx-people-f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.kitx-people-f > span:first-child{font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-left:2px}
+.kitx-people-wide{grid-column:1 / -1}
+.kitx-people-pair{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.kitx-people-grid .kitx-people-field{border:1px solid color-mix(in srgb,var(--info) 45%,transparent);border-radius:10px;padding:7px 10px;background:var(--field-bg);font-size:.85rem;color:var(--field-ink);min-width:0;max-width:100%}
+.kitx-people-grid .kitx-people-field:disabled{opacity:.55;cursor:not-allowed}
+.kitx-people-grid .kitx-people-num{width:7.5rem}
+.kitx-people-to{font-size:.75rem;color:var(--muted)}
+.kitx-people-count{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 4px 2px;font-size:.75rem;color:var(--muted);min-height:32px}
+.kitx-people-table{border-collapse:separate;border-spacing:0 6px;font-size:.82rem}
+.kitx-people-table th{text-align:left;padding:0 10px;white-space:nowrap}
+.kitx-people-table th>button.kitx-people-sort{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:4px 0;white-space:nowrap}
+.kitx-people-table th>button.kitx-people-sort:hover,.kitx-people-table th>button.kitx-people-sort-on{color:var(--ink-strong)}
+.kitx-people-table th>button.kitx-people-sort:focus-visible{outline:2px solid var(--info);outline-offset:2px;border-radius:4px}
+.kitx-people-arrow{display:inline-block;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent}
+.kitx-people-arrow-asc{border-bottom:6px solid var(--info)}
+.kitx-people-arrow-desc{border-top:6px solid var(--info)}
+.kitx-people-arrow-off{border-top:4px solid color-mix(in srgb,var(--muted) 45%,transparent)}
+.kitx-people-row{cursor:pointer}
+.kitx-people-table td{background:var(--glass);padding:8px 10px;vertical-align:middle;border-top:1px solid color-mix(in srgb,var(--cream) 90%,transparent);border-bottom:1px solid color-mix(in srgb,var(--info) 16%,transparent)}
+.kitx-people-table td:first-child{border-radius:12px 0 0 12px;border-left:1px solid color-mix(in srgb,var(--info) 16%,transparent)}
+.kitx-people-table td:last-child{border-radius:0 12px 12px 0;border-right:1px solid color-mix(in srgb,var(--info) 16%,transparent)}
+.kitx-people-name{font-weight:700;color:var(--ink-strong)}
+.kitx-people-quiet{color:var(--muted)}
+.kitx-people-empty{text-align:center;padding:14px 10px}
+.kitx-people-row-open td{border-top-color:var(--info);border-bottom-color:var(--info)}
