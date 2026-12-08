@@ -1,4 +1,4 @@
-import { sendMail, capRemaining, onceWithin, type OutgoingMail } from "@/lib/mail";
+import { sendMail, capRemaining, onceWithin, letterButton, type OutgoingMail } from "@/lib/mail";
 import {
   isSubscribed,
   isOptedOut,
@@ -131,7 +131,8 @@ function joinSlots(parts: JoinSessionParts, started: boolean): Record<string, st
   return {
     session: `<p style="margin:0 0 1.15em;line-height:1.75;">The session: <b>${esc(parts.session)}</b>.</p>`,
     when: `<p style="margin:0 0 1.15em;line-height:1.75;">${started ? "It opened" : "It begins"} <b>${whenWords(parts.startsAtMs, parts.tz)}</b>.</p>`,
-    link: `<p style="margin:22px 0;"><a href="${escUrl(parts.link)}" style="background:#b4862b;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;">${esc(parts.linkWords)}</a></p>`,
+    /* Love's marks (block 979,231): the site's pink gradient, not the old gold pill */
+    link: letterButton(escUrl(parts.link), esc(parts.linkWords)),
   };
 }
 
