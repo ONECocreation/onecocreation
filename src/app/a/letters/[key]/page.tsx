@@ -53,6 +53,22 @@ interface ApiLetter {
 interface Segment {
   source: string;
   count: number;
+  /** pac's ruling 2026-12-07: the paid-member groups (the route names them) */
+  group?: "paid";
+  label?: string;
+  /** who is skipped and why, or why the paid list can't be read */
+  note?: string;
+  unavailable?: boolean;
+}
+
+/** A send's audience in words: "everyone", a door's own word, or a paid
+ *  group's name ("paid:B" stays readable even before the labels load). */
+export function segmentWords(segment: string, labels: Record<string, string> = {}): string {
+  if (segment === "all") return "everyone";
+  if (labels[segment]) return labels[segment];
+  if (segment === "paid:all") return "All paid members";
+  if (segment.startsWith("paid:")) return `paid members, tier ${segment.slice(5)}`;
+  return segment;
 }
 
 /** T-482: the two automatic sends this letter can ride — "" means neither. */
@@ -125,9 +141,9 @@ export function sendIsChangeable(s: Pick<SendRecord, "sent" | "dropped" | "cance
 }
 
 /** One row of the recent sends list, in words. */
-export function sendRowWords(s: SendRecord): string {
+export function sendRowWords(s: SendRecord, labels: Record<string, string> = {}): string {
   const who = `${s.queued} ${s.queued === 1 ? "person" : "people"}`;
-  const door = s.segment === "all" ? "everyone" : s.segment;
+  const door = segmentWords(s.segment, labels);
   if (s.cancelled) return `Cancelled · ${door} · ${who}${s.sent > 0 ? ` · ${s.sent} sent before it stopped` : ""}`;
   if (s.sent + s.dropped === 0) {
     return s.scheduledFor === "next tick"
@@ -386,6 +402,12 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
   const subject = letter?.override?.subject ?? letter?.default?.subject ?? letter?.title ?? "";
   const hasBody = !!(letter?.override?.body ?? letter?.default?.body)?.trim();
   const count = segments.find((s) => s.source === segment)?.count ?? 0;
+  const doorSegments = segments.filter((s) => s.group !== "paid");
+  const paidSegments = segments.filter((s) => s.group === "paid");
+  const paidUnavailable = paidSegments.find((s) => s.unavailable)?.note;
+  const segmentLabels: Record<string, string> = Object.fromEntries(
+    segments.filter((s) => s.label).map((s) => [s.source, s.label as string]),
+  );
   const confirmed = checked && count > 0;
   const sendAtIso = sendAt ? mountainInputToIso(sendAt) : null;
 
@@ -659,12 +681,19 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
       <SectionHead label="Send to the list" />
       <div style={glassCard}>
         <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
-          {segments.map((s) => (
-            <li key={s.source}>
-              <label className="flex items-center gap-2" style={{ ...field, cursor: "pointer" }}>
-                <input type="radio" name="segment" checked={segment === s.source} onChange={() => pickSegment(s.source)} />
-                <span className="flex-1">{s.source === "all" ? "All: the whole list" : s.source}</span>
+          {[...doorSegments, ...paidSegments].map((s) => (
+            <li key={s.source} data-segment={s.source}>
+              {s.source === paidSegments[0]?.source && (
+                <p className="kit-note kit-seg-group" data-group="paid">
+                  <b>Paid members</b> (monthly memberships, on the letters list)
+                  {paidUnavailable && <span className="kit-note kit-note-err kit-seg-block" role="status">{paidUnavailable} These groups cannot be sent to.</span>}
+                </p>
+              )}
+              <label className={s.group === "paid" ? "flex flex-wrap items-center gap-2 kit-seg-row" : "flex items-center gap-2"} data-unavailable={s.unavailable ? "" : undefined} style={{ ...field, cursor: "pointer" }}>
+                <input type="radio" name="segment" checked={segment === s.source} disabled={s.unavailable} onChange={() => pickSegment(s.source)} />
+                <span className="flex-1">{s.source === "all" ? "All: the whole list" : s.label ?? s.source}</span>
                 <span style={{ fontSize: ".75rem", color: "var(--muted)" }}>{s.count} {s.count === 1 ? "person" : "people"}</span>
+                {s.note && !s.unavailable && <span className="kit-seg-note">{s.note}</span>}
               </label>
             </li>
           ))}
@@ -720,7 +749,7 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
           <ul className="kit-sends-list">
             {recentSends.map((s) => (
               <li key={s.sendId} className="kit-note">
-                <span>{sendRowWords(s)}</span>
+                <span>{sendRowWords(s, segmentLabels)}</span>
                 {sendIsChangeable(s) && rowEdit?.sendId !== s.sendId && (
                   <span className="ml-2 inline-flex flex-wrap gap-2">
                     <Button sm variant="second" onClick={() => { setRowNote(null); setRowEdit({ sendId: s.sendId, mode: "time", value: s.scheduledFor === "next tick" ? "" : isoToMountainInput(s.scheduledFor) }); }} disabled={sending}>Change time</Button>
