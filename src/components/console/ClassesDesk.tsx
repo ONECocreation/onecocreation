@@ -1,0 +1,549 @@
+"use client";
+
+/* eslint-disable @next/next/no-img-element -- the replay preview is
+   YouTube's own public poster frame; plain img, the /replays idiom. */
+import { useCallback, useEffect, useState } from "react";
+import { upload as blobDirectUpload } from "@vercel/blob/client";
+import { Button } from "@/components/kit";
+import {
+  classPosterUrl,
+  fileKindFor,
+  materialIcons,
+  normaliseClassVideo,
+  normaliseLink,
+  DEFAULT_CLASS_DURATION_MIN,
+  DEFAULT_CLASS_TZ,
+  type ClassAttachment,
+  type ClassRecord,
+} from "@/lib/class-archive-model";
+
+/**
+ * CLASSES & REPLAYS — Love's card for the class archive (pac, 2026-12-08).
+ * It sits in /a/studio right under the live controls ("Read live on the
+ * site → room → Open"), because that is where she already is when a class
+ * starts and ends: close the room, scroll once, paste the replay link.
+ * (Love's Desk's materials shelf on /a is the other candidate; it is a
+ * planning view away from the live switch.)
+ *
+ * One room at a time. A list of its classes (newest first), "New class",
+ * and for the class picked: the when/what, "Add replay video" (paste the
+ * YouTube link, unlisted is fine; a thumbnail shows the moment it parses),
+ * files (the SAME upload as the materials shelf) and links, notes, and the
+ * replay letter (Preview → test copy → send; never automatic).
+ */
+
+interface RoomChoice {
+  slug: string;
+  title: string;
+  minTier: string;
+}
+
+type DeskClass = ClassRecord & { form: { date: string; time: string }; letterBlocker: string | null };
+
+interface Draft {
+  id?: string;
+  title: string;
+  description: string;
+  series: string;
+  date: string;
+  time: string;
+  tz: string;
+  durationMin: number;
+  video: string;
+  notes: string;
+  attachments: ClassAttachment[];
+}
+
+function videoText(c: ClassRecord): string {
+  if (!c.video) return "";
+  return c.video.kind === "youtube" ? `https://youtu.be/${c.video.id}` : c.video.url;
+}
+
+function draftFrom(c: DeskClass): Draft {
+  return {
+    id: c.id,
+    title: c.title,
+    description: c.description,
+    series: c.series ?? "",
+    date: c.form.date,
+    time: c.form.time,
+    tz: c.tz,
+    durationMin: c.durationMin,
+    video: videoText(c),
+    notes: c.notes ?? "",
+    attachments: c.attachments ?? [],
+  };
+}
+
+function blankDraft(): Draft {
+  return {
+    title: "",
+    description: "",
+    series: "",
+    date: "",
+    time: "18:00",
+    tz: DEFAULT_CLASS_TZ,
+    durationMin: DEFAULT_CLASS_DURATION_MIN,
+    video: "",
+    notes: "",
+    attachments: [],
+  };
+}
+
+function whenWords(ms: number, tz: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(
+    new Date(ms),
+  );
+}
+
+function safeName(name: string): string {
+  const ext = (name.match(/\.[a-z0-9]{1,8}$/i)?.[0] ?? "").toLowerCase();
+  const base = name.toLowerCase().replace(/\.[a-z0-9]{1,8}$/i, "").replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+  return `${base || "material"}${ext}`;
+}
+
+interface LetterPreview {
+  key: string;
+  edited: boolean;
+  subject: string;
+  html: string;
+  audience: { available: boolean; reason?: string; label: string; count: number };
+  blocker: string | null;
+  letter: ClassRecord["letter"] | null;
+}
+
+export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
+  const [room, setRoom] = useState(rooms[0]?.slug ?? "");
+  const [classes, setClasses] = useState<DeskClass[] | null>(null);
+  const [blobDirect, setBlobDirect] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(0);
+  const [linkName, setLinkName] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
+
+  const load = useCallback((pick?: string) => {
+    if (!room) return;
+    fetch(`/api/admin/classes?room=${encodeURIComponent(room)}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d?.ok) {
+          setClasses([]);
+          setNote({ ok: false, text: d?.reason ?? "The classes could not be read." });
+          return;
+        }
+        setClasses(d.classes);
+        setBlobDirect(!!d.blobDirect);
+        setNow(d.now ?? 0);
+        if (pick) {
+          const c = (d.classes as DeskClass[]).find((x) => x.id === pick);
+          if (c) setDraft(draftFrom(c));
+        }
+      })
+      .catch(() => setClasses([]));
+  }, [room]);
+  useEffect(() => load(), [load]);
+
+  const draftId = draft?.id;
+  const current = draftId ? classes?.find((c) => c.id === draftId) ?? null : null;
+  const videoParse = draft?.video.trim() ? normaliseClassVideo(draft.video) : null;
+  const roomTitle = rooms.find((r) => r.slug === room)?.title ?? room;
+
+  function set<K extends keyof Draft>(k: K, v: Draft[K]) {
+    setDraft((d) => (d ? { ...d, [k]: v } : d));
+  }
+
+  async function save() {
+    if (!draft) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      const res = await fetch("/api/admin/classes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ room, cls: draft }),
+      });
+      const d = await res.json();
+      if (!d?.ok) {
+        setNote({ ok: false, text: d?.reason ?? "Not saved." });
+        return;
+      }
+      setNote({ ok: true, text: "Saved." });
+      load(d.cls.id);
+    } catch {
+      setNote({ ok: false, text: "Not saved. Check the connection." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!draft?.id) return;
+    if (!window.confirm(`Remove "${draft.title}" from ${roomTitle}? Its page goes away.`)) return;
+    const res = await fetch(`/api/admin/classes?room=${encodeURIComponent(room)}&id=${encodeURIComponent(draft.id)}`, { method: "DELETE" }).catch(() => null);
+    const d = await res?.json().catch(() => null);
+    if (d?.ok) {
+      setDraft(null);
+      load();
+    } else setNote({ ok: false, text: d?.reason ?? "Not removed." });
+  }
+
+  async function uploadFile(file: File) {
+    setBusy(true);
+    setNote(null);
+    try {
+      let url: string;
+      if (blobDirect) {
+        const result = await blobDirectUpload(`classroom/materials/${safeName(file.name)}`, file, {
+          access: "public",
+          handleUploadUrl: "/api/admin/classroom/upload",
+          multipart: true,
+        });
+        url = result.url;
+      } else {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch("/api/admin/classroom/upload", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!data.ok) {
+          setNote({ ok: false, text: data.reason ?? "Upload failed." });
+          return;
+        }
+        url = data.url;
+      }
+      const a: ClassAttachment = { id: crypto.randomUUID().slice(0, 8), kind: "file", name: file.name, url, fileKind: fileKindFor(file.name, file.type) };
+      setDraft((d) => (d ? { ...d, attachments: [...d.attachments, a] } : d));
+      setNote({ ok: true, text: `${file.name} is attached. Press Save.` });
+    } catch (err) {
+      setNote({ ok: false, text: err instanceof Error ? err.message : "Upload failed." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function addLink() {
+    const url = normaliseLink(linkUrl);
+    if (!url) {
+      setNote({ ok: false, text: "A link starts with https://" });
+      return;
+    }
+    const a: ClassAttachment = { id: crypto.randomUUID().slice(0, 8), kind: "link", name: linkName.trim() || url, url };
+    setDraft((d) => (d ? { ...d, attachments: [...d.attachments, a] } : d));
+    setLinkName("");
+    setLinkUrl("");
+  }
+
+  return (
+    <div className="kitx-desk-classes" id="studio-classes">
+      <div className="kitx-desk-row">
+        <label className="kit-field-label" htmlFor="classes-room">
+          Room
+        </label>
+        <select
+          id="classes-room"
+          className="kit-field-input kitx-desk-select"
+          value={room}
+          onChange={(e) => {
+            setRoom(e.target.value);
+            setDraft(null);
+            setClasses(null);
+            setNote(null);
+          }}
+        >
+          {rooms.map((r) => (
+            <option key={r.slug} value={r.slug}>
+              {r.title}
+            </option>
+          ))}
+        </select>
+        <Button sm onClick={() => { setDraft(blankDraft()); setNote(null); }}>
+          New class
+        </Button>
+      </div>
+
+      {classes === null ? (
+        <p className="kit-note">Reading the classes…</p>
+      ) : classes.length === 0 ? (
+        <p className="kit-note">No classes in {roomTitle} yet. Press New class to add the first one.</p>
+      ) : (
+        <ul className="kitx-desk-list" aria-label={`Classes in ${roomTitle}`}>
+          {classes.map((c) => {
+            const past = now >= c.startsAtMs;
+            return (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  className="kitx-desk-item"
+                  aria-current={draft?.id === c.id ? "true" : undefined}
+                  onClick={() => { setDraft(draftFrom(c)); setNote(null); }}
+                >
+                  <span className="kitx-desk-item-title">{c.title}</span>
+                  <span className="kit-note">{whenWords(c.startsAtMs, c.tz)}</span>
+                  <span className="kitx-desk-tags">
+                    <span className="kitx-chip">{past ? "Past" : "Coming up"}</span>
+                    {c.video ? <span className="kitx-chip">replay up</span> : past ? <span className="kitx-chip kitx-chip-want">needs a replay</span> : null}
+                    {c.letter?.sentAtMs ? <span className="kitx-chip">letter sent</span> : null}
+                    {materialIcons({ video: undefined, attachments: c.attachments }).map((i) => (
+                      <span key={i.label} className="kitx-chip">
+                        {i.label}
+                      </span>
+                    ))}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {draft && (
+        <div className="kitx-desk-form" aria-label={draft.id ? `Edit ${draft.title}` : "New class"}>
+          <h3 className="kit-h2">{draft.id ? draft.title || "This class" : `New class in ${roomTitle}`}</h3>
+
+          <div className="kitx-desk-grid">
+            <label className="kit-field">
+              <span className="kit-field-label">Title</span>
+              <input className="kit-field-input" value={draft.title} onChange={(e) => set("title", e.target.value)} placeholder="Opening the heart" />
+            </label>
+            <label className="kit-field">
+              <span className="kit-field-label">Series (optional)</span>
+              <input className="kit-field-input" value={draft.series} onChange={(e) => set("series", e.target.value)} placeholder="Winter Light" />
+            </label>
+            <label className="kit-field">
+              <span className="kit-field-label">Day</span>
+              <input className="kit-field-input" type="date" value={draft.date} onChange={(e) => set("date", e.target.value)} />
+            </label>
+            <label className="kit-field">
+              <span className="kit-field-label">Time</span>
+              <input className="kit-field-input" type="time" value={draft.time} onChange={(e) => set("time", e.target.value)} />
+            </label>
+            <label className="kit-field">
+              <span className="kit-field-label">Time zone</span>
+              <select className="kit-field-input" value={draft.tz} onChange={(e) => set("tz", e.target.value)}>
+                {[DEFAULT_CLASS_TZ, "America/Los_Angeles", "America/Phoenix", "America/Chicago", "America/New_York", "Europe/London", "UTC"].map((z) => (
+                  <option key={z} value={z}>
+                    {z === DEFAULT_CLASS_TZ ? "Mountain (Love's time)" : z}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="kit-field">
+              <span className="kit-field-label">Minutes long</span>
+              <input className="kit-field-input" type="number" min={5} max={720} value={draft.durationMin} onChange={(e) => set("durationMin", Number(e.target.value))} />
+            </label>
+          </div>
+          <label className="kit-field kitx-desk-wide">
+            <span className="kit-field-label">A line or two about it</span>
+            <textarea className="kit-field-input" rows={2} value={draft.description} onChange={(e) => set("description", e.target.value)} />
+          </label>
+
+          <div className="kitx-desk-replay">
+            <label className="kit-field kitx-desk-wide">
+              <span className="kit-field-label">Add replay video</span>
+              <input
+                className="kit-field-input"
+                value={draft.video}
+                onChange={(e) => set("video", e.target.value)}
+                placeholder="Paste the YouTube link (unlisted is fine)"
+                aria-invalid={videoParse && !videoParse.ok ? "true" : undefined}
+              />
+            </label>
+            {videoParse?.ok && videoParse.video.kind === "youtube" && (
+              <div className="kitx-desk-preview">
+                <span className="kitx-thumb-pic">
+                  <img src={classPosterUrl(videoParse.video.id)} alt="The replay's own picture" width={480} height={270} />
+                  <span className="kitx-thumb-play keep-dark" aria-hidden="true"></span>
+                </span>
+                <p className="kit-note kit-note-ok">YouTube video found. Members watch it on the class page (privacy-enhanced player).</p>
+              </div>
+            )}
+            {videoParse?.ok && videoParse.video.kind === "file" && <p className="kit-note kit-note-ok">A video file. It plays on the class page.</p>}
+            {videoParse && !videoParse.ok && <p className="kit-field-error">{videoParse.reason}</p>}
+          </div>
+
+          <div className="kitx-desk-files">
+            <p className="kit-field-label">Files and links</p>
+            {draft.attachments.length > 0 && (
+              <ul className="kitx-class-file-list">
+                {draft.attachments.map((a) => (
+                  <li key={a.id}>
+                    <span className="kitx-chip">{a.kind === "link" ? "link" : a.fileKind === "pdf" ? "PDF" : a.fileKind}</span> {a.name}{" "}
+                    <Button variant="quiet" sm onClick={() => setDraft((d) => (d ? { ...d, attachments: d.attachments.filter((x) => x.id !== a.id) } : d))}>
+                      remove
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="kitx-desk-row">
+              <label className="kit-btn kit-btn-second kit-btn-sm">
+                {busy ? "Uploading…" : "Attach a file"}
+                <input
+                  type="file"
+                  className="kit-sr-only"
+                  accept="audio/*,video/*,application/pdf,application/zip"
+                  disabled={busy}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void uploadFile(f);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+            <div className="kitx-desk-row">
+              <input className="kit-field-input" value={linkName} onChange={(e) => setLinkName(e.target.value)} placeholder="Link name" aria-label="Link name" />
+              <input className="kit-field-input" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://" aria-label="Link address" />
+              <Button variant="second" sm onClick={addLink} disabled={!linkUrl.trim()}>
+                Add link
+              </Button>
+            </div>
+          </div>
+
+          <label className="kit-field kitx-desk-wide">
+            <span className="kit-field-label">Notes after the class (optional)</span>
+            <textarea className="kit-field-input" rows={3} value={draft.notes} onChange={(e) => set("notes", e.target.value)} />
+          </label>
+
+          <div className="kit-btn-row kitx-actions">
+            <Button sm onClick={save} disabled={busy}>
+              {busy ? "Saving…" : "Save"}
+            </Button>
+            {draft.id && (
+              <a className="kit-btn kit-btn-second kit-btn-sm" href={`/rooms/${room}/classes/${draft.id}`} target="_blank" rel="noreferrer">
+                Open the class page
+              </a>
+            )}
+            {draft.id && (
+              <Button variant="quiet" sm onClick={remove}>
+                Remove class
+              </Button>
+            )}
+          </div>
+          {note && <p className={note.ok ? "kit-note kit-note-ok" : "kit-field-error"}>{note.text}</p>}
+
+          {current && <ReplayLetter room={room} cls={current} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReplayLetter({ room, cls }: { room: string; cls: DeskClass }) {
+  const [preview, setPreview] = useState<LetterPreview | null>(null);
+  const [to, setTo] = useState("");
+  const [tick, setTick] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const post = useCallback(
+    async (action: string, extra: Record<string, unknown> = {}) => {
+      const res = await fetch("/api/admin/classes/letter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ room, id: cls.id, action, ...extra }),
+      }).catch(() => null);
+      return (await res?.json().catch(() => null)) as Record<string, unknown> | null;
+    },
+    [room, cls.id],
+  );
+
+  const refresh = useCallback(async () => {
+    const d = await post("preview");
+    if (d?.ok) setPreview(d as unknown as LetterPreview);
+  }, [post]);
+
+  if (!cls.video) {
+    return (
+      <div className="kitx-desk-letter">
+        <h4 className="kit-field-label">Missed it? The replay letter</h4>
+        <p className="kit-note">Add the replay video and save. Then you can send members a letter with the link.</p>
+      </div>
+    );
+  }
+
+  const sent = cls.letter?.sentAtMs;
+  const blocker = preview?.blocker ?? cls.letterBlocker;
+  const count = preview?.audience.count ?? 0;
+
+  return (
+    <div className="kitx-desk-letter">
+      <h4 className="kit-field-label">Missed it? The replay letter</h4>
+      {sent ? (
+        <p className="kit-note kit-note-ok">
+          Sent to {cls.letter?.sentCount ?? 0} members on {new Date(sent).toLocaleString()}.
+        </p>
+      ) : (
+        <p className="kit-note">Nothing goes out on its own. Look at it, send yourself a test copy, then send it to the members.</p>
+      )}
+      {!preview ? (
+        <Button variant="second" sm onClick={refresh}>
+          Preview the replay letter
+        </Button>
+      ) : (
+        <>
+          <p className="kit-note">
+            <b>Subject:</b> {preview.subject} {preview.edited ? "(your edited words)" : "(draft words, yours to change)"}
+          </p>
+          <iframe className="kitx-desk-letter-frame" title="The replay letter, as it will look" sandbox="" srcDoc={preview.html} />
+          <p className="kit-note">
+            Goes to: {preview.audience.label}
+            {preview.audience.available ? ` (${count} now)` : `. ${preview.audience.reason ?? ""}`}
+          </p>
+          <p className="kit-note">
+            <a href={`/a/letters/${preview.key}/edit`} onClick={async (e) => { e.preventDefault(); const d = await post("draft"); if (d?.ok) window.location.href = `/a/letters/${preview.key}/edit`; else setMsg({ ok: false, text: String(d?.reason ?? "The Letters room isn't connected here.") }); }}>
+              Change the words in Letters
+            </a>
+          </p>
+          {!sent && (
+            <>
+              <div className="kitx-desk-row">
+                <input className="kit-field-input" type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="you@example.com" aria-label="Test copy address" />
+                <Button
+                  variant="second"
+                  sm
+                  disabled={busy || !to.includes("@")}
+                  onClick={async () => {
+                    setBusy(true);
+                    const d = await post("test", { to });
+                    setBusy(false);
+                    setMsg(d?.ok ? { ok: true, text: `A test copy is on its way to ${to}.` } : { ok: false, text: String(d?.reason ?? "The test copy didn't go.") });
+                    if (d?.ok) await refresh();
+                  }}
+                >
+                  Send me a test copy
+                </Button>
+              </div>
+              {cls.letter?.testedAtMs || (preview.letter?.testedAtMs) ? (
+                <p className="kit-note kit-note-ok">Test copy sent to {preview.letter?.testedTo ?? cls.letter?.testedTo}.</p>
+              ) : null}
+              <label className="kitx-desk-confirm">
+                <input type="checkbox" checked={tick} onChange={(e) => setTick(e.target.checked)} disabled={!!blocker || count === 0} /> I read the test copy. Send it to {count}{" "}
+                {count === 1 ? "member" : "members"}.
+              </label>
+              <div className="kit-btn-row kitx-actions">
+                <Button
+                  sm
+                  disabled={busy || !tick || !!blocker || count === 0}
+                  onClick={async () => {
+                    setBusy(true);
+                    const d = await post("send", { confirm: count });
+                    setBusy(false);
+                    setTick(false);
+                    setMsg(d?.ok ? { ok: true, text: `Queued for ${d.queued} members. It drips out under the hourly cap.` } : { ok: false, text: String(d?.reason ?? "Not sent.") });
+                    await refresh();
+                  }}
+                >
+                  Send the replay letter
+                </Button>
+              </div>
+              {blocker && <p className="kit-note">{blocker}</p>}
+            </>
+          )}
+        </>
+      )}
+      {msg && <p className={msg.ok ? "kit-note kit-note-ok" : "kit-field-error"}>{msg.text}</p>}
+    </div>
+  );
+}

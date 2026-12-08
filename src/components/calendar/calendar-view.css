@@ -75,6 +75,13 @@
    Circle's own override (.circle-cal .cal-cell__pills, classroom.css)
    still centres its pill TEXT via text-align; its justify-content is a
    harmless no-op on a column axis. */
+.cal-cell__dots{display:flex;gap:4px;margin-top:4px}
+/* the class archive (2026-12-08): a past class's dot, a door to its page.
+   Rose (the letter family), a 10px dot with a 24px tap area around it. */
+.cal-dot{position:relative;display:inline-block;width:10px;height:10px;border-radius:50%;
+  background:var(--rose,var(--info));border:1px solid var(--glass-edge)}
+a.cal-dot::after{content:"";position:absolute;inset:-7px}
+a.cal-dot:hover,a.cal-dot:focus-visible{outline:2px solid var(--info);outline-offset:2px}
 .cal-cell__pills{display:flex;flex-direction:column;align-items:stretch;gap:3px;margin-top:auto}
 /* T-319: the label may take TWO lines, then an honest ellipsis — the
    pill labels lead with the time (marks.ts), so the time never

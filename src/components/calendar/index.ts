@@ -11,6 +11,7 @@ export type {
   CalendarDayMarksLookup,
   CalendarEventPill,
   CalendarPillVariant,
+  CalendarDayDot,
 } from "./DayCell";
 
 export { default as CalendarOptions } from "./CalendarOptions";

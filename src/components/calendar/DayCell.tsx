@@ -26,6 +26,18 @@ export interface CalendarDayMarks {
   multiDay?: boolean;
   /** plain/gold/lav pills — live sessions and the like */
   pills?: CalendarEventPill[];
+  /** the class archive (2026-12-08): a past class on this day, a small dot
+   *  that links to the class page. Rendered as a real <a> only when the
+   *  cell itself is not a button (the pill rule below); otherwise a plain
+   *  dot. Absent = nothing changes. */
+  dots?: CalendarDayDot[];
+}
+
+export interface CalendarDayDot {
+  id: string;
+  /** the class title, spoken and shown on hover */
+  label: string;
+  href: string;
 }
 
 /** Pure lookup a consumer feeds in — the grid/ribbon render, they never fetch. Keyed
@@ -147,6 +159,17 @@ export default function DayCell({
             return <span key={p.id} className={pillClass}>{p.label}</span>;
           })}
           {morePills > 0 && <span className="cal-cell__more">+{morePills} more</span>}
+        </div>
+      )}
+      {marks?.dots && marks.dots.length > 0 && (
+        <div className="cal-cell__dots">
+          {marks.dots.slice(0, 3).map((d) =>
+            onSelect ? (
+              <span key={d.id} className="cal-dot" title={d.label} aria-hidden="true" />
+            ) : (
+              <a key={d.id} className="cal-dot" href={d.href} title={d.label} aria-label={`class replay: ${d.label}`} />
+            ),
+          )}
         </div>
       )}
       {counts && <span className="cal-cell__doy">{cell.dayOfYear}</span>}

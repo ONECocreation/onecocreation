@@ -6,6 +6,8 @@ import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import ClassroomView from "@/components/rooms/ClassroomView";
 import { RecordingLine } from "@/components/rooms/RoomRecording";
+import { RoomClassArchiveView } from "@/components/rooms/RoomClassArchive";
+import { listClasses } from "@/lib/class-archive";
 import { ROOMS } from "@/lib/matrix-rooms";
 import { rosterForRequest } from "@/lib/matrix";
 import { getPin } from "@/lib/room-pins";
@@ -146,6 +148,8 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
    * room is closed to costs the homeserver NOTHING (no read, roster null).
    * A 429 answer renders honest words in RoomPresence, never a blank room. */
   const roster = door === "open" ? await rosterForRequest(room.id) : null;
+  /* the class archive (pac, 2026-12-08): read only behind an open door */
+  const classes = door === "open" ? await listClasses(slug) : [];
 
   /* TASK-245: the same pass-through shape as jitsiDomain/liveRoom above —
    * the Stage's video slot needs the meeting rail to know which studio to
@@ -305,8 +309,15 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
           reading={reading}
           chatHidden={chatHidden}
         />
+        {/* the class archive (pac, 2026-12-08): Coming up, the latest class, Past classes */}
+        <RoomClassArchiveView slug={slug} classes={classes} nowMs={reading?.asOfMs ?? readNow()} />
       </section>
       <SiteFooter />
     </main>
   );
+}
+
+/* the class archive's clock, kept out of RoomPage's body (the purity rule above) */
+function readNow(): number {
+  return Date.now();
 }
