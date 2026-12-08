@@ -15,6 +15,7 @@ import { cancelSend, getSendRecord, queuedRecipients, recentSendsForLetter, rece
 import { queueTestCopy } from "@/lib/test-send";
 import { moveDelivery } from "@/lib/mailbox";
 import { sendLetterToList } from "@/lib/list-send";
+import { isPaidSegment, loadPaidAudience, parsePaidSegment } from "@/lib/paid-letters";
 
 import { operatorFromCookieHeader } from "@/lib/operator-auth";
 
@@ -92,7 +93,24 @@ export async function POST(request: Request) {
   }
   const source = typeof body.source === "string" && body.source && body.source !== "all" ? body.source : undefined;
 
-  const list = await listSubscribers(source ? { source } : {});
+  let list: string[];
+  if (isPaidSegment(source)) {
+    // pac's ruling 2026-12-07: a paid group is read from the memberships, and
+    // when they can't be read the send is REFUSED, never widened to the list
+    if (!parsePaidSegment(source)) {
+      return NextResponse.json({ ok: false, reason: "unknown paid group" }, { status: 400 });
+    }
+    const paid = await loadPaidAudience();
+    if (!paid.available) {
+      return NextResponse.json({ ok: false, reason: `Not sent. ${paid.reason}` }, { status: 503 });
+    }
+    list = paid.recipients[source] ?? [];
+    if (list.length === 0) {
+      return NextResponse.json({ ok: false, reason: "Nobody in this group can receive a letter right now.", expected: 0 }, { status: 409 });
+    }
+  } else {
+    list = await listSubscribers(source ? { source } : {});
+  }
   // the typed-back count must match the headcount the panel showed — a stale
   // panel or a fat finger stops the send, never fires it
   if (body.confirm !== list.length) {

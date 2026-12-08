@@ -19,6 +19,7 @@ import { letterDeliverySummary } from "@/lib/letter-delivery";
 import { hourlyCap } from "@/lib/mail";
 import { subscriberSegments, subscribersConfigured, listSubscribers } from "@/lib/subscribers";
 import { operatorFromCookieHeader } from "@/lib/operator-auth";
+import { isPaidSegment, loadPaidAudience, paidGroupNote } from "@/lib/paid-letters";
 import { effectiveAutoSlot } from "@/lib/reading-letters";
 
 export const dynamic = "force-dynamic";
@@ -55,10 +56,33 @@ export async function GET(request: Request) {
       reviewedAtMs: meta?.reviewedAtMs ?? null,
     });
   }
-  let segments: { source: string; count: number }[] = [];
+  let segments: {
+    source: string;
+    count: number;
+    /** pac's ruling 2026-12-07: the paid-member groups ride beside the doors */
+    group?: "paid";
+    label?: string;
+    note?: string;
+    unavailable?: boolean;
+  }[] = [];
   if (subscribersConfigured()) {
     const all = await listSubscribers();
-    segments = [{ source: "all", count: all.length }, ...(await subscriberSegments())];
+    // a door named "paid:..." (the public sign-up takes any source word) would
+    // shadow a paid group, so such a door is never offered as a segment
+    const doors = (await subscriberSegments()).filter((s) => !isPaidSegment(s.source));
+    segments = [{ source: "all", count: all.length }, ...doors];
+    // the paid groups: live counts, or an honest 0 with the reason (never "all")
+    const paid = await loadPaidAudience();
+    for (const g of paid.groups) {
+      segments.push({
+        source: g.id,
+        count: paid.available ? g.count : 0,
+        group: "paid",
+        label: g.label,
+        note: paid.available ? paidGroupNote(g) : paid.reason,
+        ...(paid.available ? {} : { unavailable: true }),
+      });
+    }
   }
   return NextResponse.json({ ok: true, letters, segments, mailHourlyCap: hourlyCap() });
 }
