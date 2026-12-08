@@ -15,6 +15,8 @@ import {
 import { getEntry } from "@/lib/registry";
 import { normalizeNpub } from "@/lib/entitlement";
 import { tierForSubject } from "@/lib/member-tier";
+import { memberRoomName } from "@/lib/member-call-name";
+import { displayNameNeedsReplacing } from "@/lib/call-name";
 
 export const dynamic = "force-dynamic";
 
@@ -91,12 +93,21 @@ export async function POST(request: Request) {
     );
   }
 
-  // the name on the door: the member's own handle, set ONCE and only when
-  // the account carries no name yet — a name the member set themselves is
-  // never overwritten (T-133). A courtesy like the joins, never a blocker.
+  // the name on the door (T-133, Heart Field phase 1 item 6): the member's
+  // CHOSEN name — a key member's tag, an email member's profile name —
+  // never their email (it used to be `fren.handle`, which IS the email
+  // address for an email member, so the chat showed it). Set when the
+  // account has none; replaced when the one it has is an email or its
+  // local part (repairing every account named before this), and for an
+  // email member when it no longer matches their profile name. A key
+  // member's own Matrix-set name is still never overwritten. A courtesy
+  // like the joins, never a blocker.
   try {
-    await ensureDisplayName(HOMESERVER, data.access_token, mxid, fren.handle);
-  } catch { /* the room still opens; the localpart stands in */ }
+    const roomName = await memberRoomName(fren);
+    await ensureDisplayName(HOMESERVER, data.access_token, mxid, roomName, (current) =>
+      displayNameNeedsReplacing(current, roomName, fren),
+    );
+  } catch { /* the room still opens; the chat's own label rule stands in */ }
 
   // walk through every door open to this soul: `all` rooms for ANY member
   // (the free Community Circle), tier rooms for package holders. The bot

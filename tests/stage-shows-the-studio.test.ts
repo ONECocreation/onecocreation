@@ -207,7 +207,7 @@ describe("the room page — onCameraMxids derives from the director's OWN guest 
     // (block 968,222) forbids ANY key derivation on this page; the same
     // string-pin re-true T-305 itself performed here, intent unchanged.
     expect(PAGE_SRC).toContain(
-      'import { liveRoomName, studioVdoLinks, studioGuestCameraLink } from "@/lib/live"',
+      'import { studioVdoLinks, studioGuestCameraLink } from "@/lib/live"', // Heart Field phase 1: liveRoomName leaves (the secret name, item 5)
     );
     expect(PAGE_SRC).toContain('import { getStudioDoc } from "@/lib/studio/roster"');
     expect(PAGE_SRC).toMatch(/studioVdoLinks\(switches\.meeting\.vdoRoomPrefix, switches\.meeting\.vdoHost\)/);

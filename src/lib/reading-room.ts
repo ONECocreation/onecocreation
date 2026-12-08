@@ -75,3 +75,12 @@ export function readingDoorHref(signedIn: boolean): string | null {
   if (!READING_ROOM_PATH) return null;
   return signedIn ? READING_ROOM_PATH : `/login?next=${encodeURIComponent(READING_ROOM_PATH)}`;
 }
+
+/** Heart Field phase 1: which room's stage carries the open reading door —
+ *  the free reading room for The Reading (part 2), the one door the Heart
+ *  Field stage has always been able to play (StageView's one-way watch).
+ *  The Housewarming, Book Talk and Q&A stay on /reading (pac: the
+ *  Housewarming door is for the reading page). */
+export function readingStageRoom(part: number | null): string | null {
+  return part === 2 ? READING_ROOM_SLUG : null;
+}

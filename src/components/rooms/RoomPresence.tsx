@@ -1,5 +1,7 @@
 "use client";
 
+import { chatLabel } from "@/lib/call-name";
+
 /**
  * WHO'S HERE — ONLINE ONLY, ONE READ PER OPEN (TASK-184, 0018.06.18 a₿ ·
  * the 429 hunt; born TASK-149 as the online-only roster). The roster +
@@ -75,7 +77,8 @@ export function soulsOnline(
     .filter(([mxid]) => isOnline(presence[mxid]))
     .map(([mxid, m]) => {
       const display = typeof m.display_name === "string" ? m.display_name.trim() : "";
-      return { mxid, name: display || handleOf(mxid) };
+      /* Heart Field phase 1 (item 6): never an email (call-name.ts) */
+      return { mxid, name: chatLabel(display || null, mxid) };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -97,7 +100,7 @@ export default function RoomPresence({ roster }: { roster: RosterResult | null }
   const souls = roster?.ok ? soulsOnline(roster.joined, roster.presence) : [];
 
   return (
-    <div className="card" style={{ padding: "14px 18px" }}>
+    <div className="card cl-presence">
       <h3 style={{ fontFamily: "var(--font-h3)", fontWeight: 400, fontSize: ".98rem", margin: "0 0 10px", color: "var(--ink-strong)" }}>
         Who&apos;s here
       </h3>
@@ -121,22 +124,17 @@ export default function RoomPresence({ roster }: { roster: RosterResult | null }
               <p style={{ margin: "0 0 8px", fontSize: ".82rem", color: "var(--ink-body)" }}>
                 {souls.length} here now
               </p>
-              {/* aligned equal-height chips: the row stretches, the chip
-                  centers its name; long names ellipsize rather than break
-                  the row's height */}
-              <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "stretch" }}>
+              {/* round 2 (pac's mark on pair 17): a VERTICAL list, one
+                  person per row, that scrolls inside the card. On desktop
+                  the card is exactly the chat box's height, side by side
+                  (classroom.css .cl-presence); on a phone it stacks under
+                  the chat with its own capped, scrolling height. Long
+                  names ellipsize on their one row. */}
+              <ul className="cl-presence__list" aria-label="People here now">
                 {souls.map((s) => (
-                  <li
-                    key={s.mxid}
-                    title={s.name}
-                    style={{
-                      display: "inline-flex", alignItems: "center", minHeight: 26,
-                      maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-                      fontSize: ".76rem", color: "var(--muted)", background: "var(--glass)",
-                      border: "1px solid var(--glass-edge)", borderRadius: 999, padding: "2px 10px",
-                    }}
-                  >
-                    {s.name}
+                  <li key={s.mxid} title={s.name} className="cl-presence__row">
+                    <span className="cl-presence__dot" aria-hidden="true" />
+                    <span className="cl-presence__name">{s.name}</span>
                   </li>
                 ))}
               </ul>

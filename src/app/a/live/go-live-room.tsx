@@ -411,7 +411,7 @@ export default function GoLiveRoom({
                     <p style={muted}>
                       ● <b>{liveTitle}</b> is open: the banner is up. The Stage:{" "}
                       <Link href={`/rooms/${liveSlug}`} style={{ color: "var(--gold-deep)" }}>/rooms/{liveSlug}</Link>{" "}
-                      Sign in as Love at the door; the room&apos;s own gate knows your key.
+                      Open it here, signed in as Love: your host controls (End, the screen-share switch) and your full call toolbar are on that page.
                     </p>
                     {meeting.rail === "vdo" && (
                       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -469,7 +469,7 @@ export default function GoLiveRoom({
                     {room && (
                       <p style={muted}>
                         The Stage: <Link href={`/rooms/${room}`} style={{ color: "var(--gold-deep)" }}>/rooms/{room}</Link>{" "}
-                        Sign in as Love at the door; the room&apos;s own gate knows your key.
+                        Open it here, signed in as Love: your host controls (End, the screen-share switch) and your full call toolbar are on that page.
                       </p>
                     )}
                     <input
