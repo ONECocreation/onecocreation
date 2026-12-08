@@ -6,8 +6,9 @@ import { safeMemberName } from "./call-name.ts";
  * IS their public name. An email member's comes from their little profile
  * (the same vault doc /api/member/profile keeps): the "call me" name
  * (`displayName`), else their community name (`accountName`), the same
- * order the header's who-am-I reads (session-read.ts). Never their email,
- * never its local part — "Member xxxx" when they haven't chosen one.
+ * order the header's who-am-I reads (session-read.ts). Round 2: with no
+ * chosen name, the FRONT of their email ("pac"), never the whole address
+ * or its domain; "Member xxxx" only if even that is empty.
  *
  * `read` is injectable so the tests can drive it without a vault.
  */
@@ -43,6 +44,8 @@ export async function memberRoomName(
   /* A name the member TYPED (profile "call me" / community name) stands even
      when it happens to equal their email's first half ("Love" for
      love@…): it is their choice, not a leak. Only an email shape is
-     refused here; the local-part rule guards DERIVED names (chatLabel). */
-  return safeMemberName([str(p?.displayName), str(p?.accountName)], seed);
+     refused. */
+  /* round 2 (decision 4): no chosen name → the FRONT of the email
+     ("pac"), never the whole address, never its domain */
+  return safeMemberName([str(p?.displayName), str(p?.accountName)], seed, member.handle);
 }
