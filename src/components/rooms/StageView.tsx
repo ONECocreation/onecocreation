@@ -10,6 +10,7 @@ import Stage2Door from "./Stage2Door";
 import StoryTimePill from "./StoryTimePill";
 import PlaygroundDoor from "./PlaygroundDoor";
 import RoomHostControls from "./RoomHostControls";
+import { RecordControl } from "./RoomRecording";
 import type { StageEvent } from "./NextEventCard";
 import JitsiRoom from "../booking/JitsiRoom";
 import LiveRoomBridge from "../live/LiveRoomBridge";
@@ -69,7 +70,7 @@ export function storyStage(s: { stage2Room: string | null; storyRoom: string | n
 export default function StageView({
   slug, alias, title, kind, pin, live, jitsiDomain, liveRoom, door, doorPackage, roster, rail, vdoHost, studioRoom, roomKey, onCameraMxids, stageMxids, cameraDoor,
   fullScene, fullSceneShowTitle, fullSceneStartsAt, fullSceneAfterHoursLine, afterHours, signedIn, viewerTier, chatHidden,
-  displayName, callView, memberShare, directCallUrl, nextEvent, readingOnStage, liveElsewhere, onHostChanged,
+  displayName, callView, recordingOn, memberShare, directCallUrl, nextEvent, readingOnStage, liveElsewhere, onHostChanged,
 }: {
   slug: string;
   alias: string;
@@ -139,6 +140,8 @@ export default function StageView({
    *  session), the room's share switch, the next-event card's event. */
   displayName?: string;
   callView?: "member" | "host";
+  /** block 979,318: the recordings flag is on — Record / Stop in the Host card */
+  recordingOn?: boolean;
   memberShare?: boolean;
   /** the host's own direct link to the call (operators only) */
   directCallUrl?: string | null;
@@ -361,6 +364,7 @@ export default function StageView({
           memberShare={!!memberShare}
           directCallUrl={directCallUrl ?? null}
           onChanged={(next) => onHostChanged?.(next)}
+          record={recordingOn && liveRoom ? <RecordControl slug={slug} liveRoom={liveRoom} /> : null}
         />
       )}
       <div className={`cl-grid-stage${chatOff ? " cl-grid-stage--no-chat" : ""}`}>

@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import ClassroomView from "@/components/rooms/ClassroomView";
+import { RecordingLine } from "@/components/rooms/RoomRecording";
 import { ROOMS } from "@/lib/matrix-rooms";
 import { rosterForRequest } from "@/lib/matrix";
 import { getPin } from "@/lib/room-pins";
@@ -23,6 +24,7 @@ import { sessionsFromCookieHeader } from "@/lib/member-auth";
 import { tierForSubject } from "@/lib/member-tier";
 import { TIERS } from "@/lib/entitlement";
 import { roomGate } from "@/lib/room-access";
+import { recordingsEnabled } from "@/lib/recordings";
 import { READING_ROOM_SLUG } from "@/lib/reading-room";
 import { nextReading, DEFAULT_READING_SCHEDULE, type ReadingSchedule } from "@/lib/reading-schedule";
 
@@ -125,6 +127,14 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
    * DIFFERENT room than this one, so it can't reuse `door` above; it reuses
    * roomGate itself with these two threaded down instead. */
   const doorPackage = room.minTier === "all" ? null : TIERS[room.minTier].name;
+
+  /* block 979,318 (lane oc-jibri-record): the red ● Recording line and
+   * Love's Record / Stop. OFF (not rendered at all) until the three
+   * RECORDINGS_* env vars exist; then the line shows to whoever can see this
+   * room's call (door open, which includes the host), and Record / Stop
+   * lives in Love's Host card (round 2, pac's mark on pair 14). Both key on
+   * the SAME secret call name the embed attaches to the recording bus. */
+  const recordingOn = recordingsEnabled() && !!liveRoom;
 
   /* TASK-184 · the 429 hunt: ONE roster/presence read per open, taken
    * SERVER-SIDE with the bot's own seat (matrix.ts's roomRoster via
@@ -263,6 +273,7 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
           )}
           <h1 className="mgmt-title">{room.title}</h1>
         </header>
+        {recordingOn && liveRoom && <RecordingLine slug={slug} liveRoom={liveRoom} />}
         <ClassroomView
           slug={slug}
           alias={room.id}
@@ -273,6 +284,7 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
           liveRoom={liveRoom}
           displayName={callName}
           callView={isHost ? "host" : "member"}
+          recordingOn={recordingOn}
           memberShare={memberShare}
           directCallUrl={isHost && liveRoom ? `https://${switches.meeting.jitsiDomain}/${liveRoom}` : null}
           door={door}

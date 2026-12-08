@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 /**
  * LOVE HOSTS FROM INSIDE THE ROOM (Heart Field phase 1, item 1; pac's
@@ -43,6 +43,7 @@ export default function RoomHostControls({
   memberShare,
   directCallUrl,
   onChanged,
+  record,
 }: {
   slug: string;
   roomTitle: string;
@@ -56,6 +57,9 @@ export default function RoomHostControls({
   directCallUrl: string | null;
   /** the parent's optimistic update after a successful press */
   onChanged: (next: { live?: boolean; memberShare?: boolean }) => void;
+  /** block 979,318: Love's Record / Stop (RoomRecording's RecordControl),
+   *  present only while the recordings flag is on; shown while live. */
+  record?: ReactNode;
 }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -107,24 +111,29 @@ export default function RoomHostControls({
   return (
     <div className="cl-host" role="region" aria-label="Host controls">
       <p className="cl-host__eyebrow">Host · only you see this</p>
-      <div className="cl-host__row">
+      {live && <p className="cl-host__live">● Live in {roomTitle}</p>}
+      {/* round 2 (pac's marks on #216, 2026-12-08): the class buttons sit in
+          ONE deliberate row — End and Record share it in two equal columns
+          on every width, Record's one-line hint spans under both — instead
+          of a free-wrapping row. Record/Stop (block 979,318) lives here,
+          in Love's own card, so she can turn recording on and off during
+          the class. */}
+      <div className={`cl-host__actions${live && record ? " cl-host__actions--two" : ""}`}>
         {live ? (
-          <>
-            <span className="cl-host__live">● Live in {roomTitle}</span>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act("close")}>
-              End
-            </button>
-          </>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act("close")}>
+            End
+          </button>
         ) : (
           <button type="button" className="btn btn-gold btn-sm" disabled={busy} onClick={() => void act("open")}>
             Go live here
           </button>
         )}
-        <label className="cl-host__switch">
-          <input type="checkbox" checked={memberShare} disabled={busy} onChange={(e) => void share(e.target.checked)} />
-          <span>Members may share screen</span>
-        </label>
+        {live && record}
       </div>
+      <label className="cl-host__switch">
+        <input type="checkbox" checked={memberShare} disabled={busy} onChange={(e) => void share(e.target.checked)} />
+        <span>Members may share screen</span>
+      </label>
       {!live && liveElsewhere && (
         <p className="cl-host__note">{liveElsewhere} is live right now. Going live here moves the live switch to this room.</p>
       )}
