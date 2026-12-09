@@ -21,10 +21,47 @@ import { roomGate, type RoomGate } from "./room-access";
  *  the bare 11-char id and played from the privacy-enhanced
  *  youtube-nocookie host. `file`: a plain https video file (the future
  *  self-hosted recordings, pac's question 6: "open to playing from our own
- *  site") played in a plain <video>. */
+ *  site") played in a plain <video>.
+ *
+ *  Round 3 (the recordings hook, lane oc-jibri-record's store): a `file`
+ *  with `recording` is one of the site's own finished recordings
+ *  (`YYYY/<name>.mp4` from recordings.ts). Its `url` is STORED EMPTY: the
+ *  signed playback link expires, so the server signs a fresh one each time
+ *  the class is drawn (class-archive.ts forView) and never writes it back. */
 export type ClassVideo =
   | { kind: "youtube"; id: string }
-  | { kind: "file"; url: string };
+  | { kind: "file"; url: string; recording?: string };
+
+/** A site recording's file name, the shape recordings.ts's recordingPath()
+ *  accepts (`2026/<name>.mp4`), or null. Copied, not imported: recordings.ts
+ *  is server-only (node:crypto) and this file is client-importable. */
+export function siteRecordingFile(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const f = raw.trim().replace(/^\/+/, "");
+  return /^\d{4}\/[A-Za-z0-9._-]+\.mp4$/.test(f) && !f.includes("..") ? f : null;
+}
+
+/** A finished site recording, as the class desk lists it. */
+export interface SiteRecordingChoice {
+  file: string;
+  recordedAt: string;
+  duration: number | null;
+}
+
+/** The desk's recording picker: the room's recordings with the ones made
+ *  DURING this class (30 min before it starts to 3 h after it ends) first,
+ *  each group newest first. */
+export function recordingsForClass<R extends SiteRecordingChoice>(
+  list: R[],
+  cls: { startsAtMs: number; durationMin: number } | null,
+): (R & { during: boolean })[] {
+  const at = (r: R) => Date.parse(r.recordedAt) || 0;
+  const during = (r: R) =>
+    !!cls && at(r) >= cls.startsAtMs - 30 * 60_000 && at(r) <= cls.startsAtMs + (cls.durationMin + 180) * 60_000;
+  return list
+    .map((r) => ({ ...r, during: during(r) }))
+    .sort((a, b) => Number(b.during) - Number(a.during) || at(b) - at(a));
+}
 
 /** What a file is, for the little icon beside it (🎵 📄 🎥 📎). */
 export type AttachmentFileKind = "audio" | "video" | "pdf" | "file";
@@ -499,6 +536,7 @@ export interface ClassInput {
   tz?: unknown;
   durationMin?: unknown;
   video?: unknown; // the pasted link, "" = none
+  recording?: unknown; // a site recording's file (round 3), "" = none
   notes?: unknown;
   attachments?: unknown;
 }
@@ -547,6 +585,13 @@ export function checkClassInput(input: ClassInput, isTz: (tz: string) => boolean
     const v = normaliseClassVideo(rawVideo);
     if (!v.ok) return { ok: false, reason: v.reason };
     video = v.video;
+  }
+  const rawRecording = text(input.recording, 200);
+  if (rawRecording) {
+    if (video) return { ok: false, reason: "Pick one replay: the pasted link or the site recording." };
+    const file = siteRecordingFile(rawRecording);
+    if (!file) return { ok: false, reason: "That site recording isn't one I know. Pick it again from the list." };
+    video = { kind: "file", url: "", recording: file };
   }
   const attachments: ClassAttachment[] = [];
   const list = Array.isArray(input.attachments) ? input.attachments : [];

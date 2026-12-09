@@ -16,12 +16,14 @@ import {
   monthLabel,
   normaliseClassVideo,
   normaliseLink,
+  recordingsForClass,
   stepMonth,
   ymdIn,
   DEFAULT_CLASS_DURATION_MIN,
   DEFAULT_CLASS_TZ,
   type ClassAttachment,
   type ClassRecord,
+  type SiteRecordingChoice,
 } from "@/lib/class-archive-model";
 
 /**
@@ -41,6 +43,11 @@ import {
  * Round 2 (pac's marks): the classes show on a month CALENDAR by default
  * (press a day to add a class on it, press a class to open it), with the
  * list one press away.
+ *
+ * Round 3: when the room has finished SITE recordings (lane oc-jibri-record;
+ * the flag on), "Or attach a site recording" picks one as the replay; the
+ * ones made during this class come first. Only the file name is saved; the
+ * class page signs a fresh playback link each time it is opened.
  */
 
 interface RoomChoice {
@@ -61,6 +68,8 @@ interface Draft {
   tz: string;
   durationMin: number;
   video: string;
+  /** round 3: a site recording's file, "" = none */
+  recording: string;
   notes: string;
   attachments: ClassAttachment[];
 }
@@ -81,6 +90,7 @@ function draftFrom(c: DeskClass): Draft {
     tz: c.tz,
     durationMin: c.durationMin,
     video: videoText(c),
+    recording: c.video?.kind === "file" ? c.video.recording ?? "" : "",
     notes: c.notes ?? "",
     attachments: c.attachments ?? [],
   };
@@ -96,6 +106,7 @@ function blankDraft(): Draft {
     tz: DEFAULT_CLASS_TZ,
     durationMin: DEFAULT_CLASS_DURATION_MIN,
     video: "",
+    recording: "",
     notes: "",
     attachments: [],
   };
@@ -105,6 +116,13 @@ function whenWords(ms: number, tz: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(
     new Date(ms),
   );
+}
+
+/** A recording in Love's words: "Mon, Dec 7, 6:02 PM MST · 58 min". */
+function recordingWords(r: SiteRecordingChoice, tz: string): string {
+  const at = Date.parse(r.recordedAt);
+  const when = Number.isFinite(at) ? whenWords(at, tz) : r.file;
+  return r.duration ? `${when} · ${Math.max(1, Math.round(r.duration / 60))} min` : when;
 }
 
 function safeName(name: string): string {
@@ -135,6 +153,7 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
   const [linkUrl, setLinkUrl] = useState("");
   const [view, setView] = useState<"calendar" | "list">("calendar");
   const [monthShift, setMonthShift] = useState(0);
+  const [recordings, setRecordings] = useState<SiteRecordingChoice[]>([]);
 
   const load = useCallback((pick?: string) => {
     if (!room) return;
@@ -147,6 +166,7 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
           return;
         }
         setClasses(d.classes);
+        setRecordings(Array.isArray(d.recordings) ? d.recordings : []);
         setBlobDirect(!!d.blobDirect);
         setNow(d.now ?? 0);
         if (pick) {
@@ -330,7 +350,10 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
               <input
                 className="kit-field-input"
                 value={draft.video}
-                onChange={(e) => set("video", e.target.value)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setDraft((d) => (d ? { ...d, video: v, recording: v.trim() ? "" : d.recording } : d));
+                }}
                 placeholder="Paste the YouTube link (unlisted is fine)"
                 aria-invalid={videoParse && !videoParse.ok ? "true" : undefined}
               />
@@ -346,6 +369,31 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
             )}
             {videoParse?.ok && videoParse.video.kind === "file" && <p className="kit-note kit-note-ok">A video file. It plays on the class page.</p>}
             {videoParse && !videoParse.ok && <p className="kit-field-error">{videoParse.reason}</p>}
+            {(recordings.length > 0 || draft.recording) && (
+              <label className="kit-field kitx-desk-wide">
+                <span className="kit-field-label">Or attach a site recording</span>
+                <select
+                  className="kit-field-input"
+                  value={draft.recording}
+                  onChange={(e) => {
+                    const f = e.target.value;
+                    setDraft((d) => (d ? { ...d, recording: f, video: f ? "" : d.video } : d));
+                  }}
+                >
+                  <option value="">None</option>
+                  {recordingsForClass(recordings, current).map((r) => (
+                    <option key={r.file} value={r.file}>
+                      {recordingWords(r, draft.tz)}
+                      {r.during ? " · during this class" : ""}
+                    </option>
+                  ))}
+                  {draft.recording && !recordings.some((r) => r.file === draft.recording) && <option value={draft.recording}>{draft.recording}</option>}
+                </select>
+              </label>
+            )}
+            {draft.recording && (
+              <p className="kit-note kit-note-ok">A site recording. It plays on the class page; a fresh private link is made each time someone opens it.</p>
+            )}
           </div>
 
           <div className="kitx-desk-files">

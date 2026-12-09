@@ -10,10 +10,12 @@ import {
   groupClassesByMonth,
   materialIcons,
   normaliseClassVideo,
+  recordingsForClass,
   replayLetterGroups,
   replayLetterKey,
   replayLetterRecipients,
   replayLetterWords,
+  siteRecordingFile,
   splitRoomClasses,
   type ClassRecord,
 } from "@/lib/class-archive-model";
@@ -379,5 +381,73 @@ describe("round 2 (pac's marks): the /me calendar fits the window", () => {
     expect(css).toContain("@container (max-width:587px)");
     expect(css).toMatch(/\.cal-fit \.cal-week-ribbon\{grid-template-columns:minmax\(0,1fr\);min-width:0/);
     expect(css).toMatch(/\.cal-fit \.cal-month-grid\{grid-template-columns:repeat\(7,minmax\(0,1fr\)\);min-width:0/);
+  });
+});
+
+describe("round 3: a finished site recording as a class's replay", () => {
+  const base = { title: "Opening the Heart", date: "2026-12-07", time: "18:00", tz: DENVER, durationMin: 60 };
+
+  it("saves only the file name (url stored empty), and refuses a bad name or two replays at once", () => {
+    const ok = checkClassInput({ ...base, recording: "/2026/heart-field-20261208-0102.mp4" }, () => true);
+    expect(ok.ok && ok.value.video).toEqual({ kind: "file", url: "", recording: "2026/heart-field-20261208-0102.mp4" });
+    expect(checkClassInput({ ...base, recording: "2026/../etc/passwd.mp4" }, () => true).ok).toBe(false);
+    expect(checkClassInput({ ...base, recording: "https://evil.example/2026/x.mp4" }, () => true).ok).toBe(false);
+    expect(checkClassInput({ ...base, video: "https://youtu.be/aqz-KE-bpKQ", recording: "2026/x.mp4" }, () => true).ok).toBe(false);
+    expect(siteRecordingFile("2026/a_b-c.1.mp4")).toBe("2026/a_b-c.1.mp4");
+    expect(siteRecordingFile("2026/a.webm")).toBeNull();
+  });
+
+  it("lists the recordings made during the class first, newest first in each group", () => {
+    const start = at("2026-12-08T01:00:00Z");
+    const list = [
+      { file: "2026/old.mp4", recordedAt: "2026-11-30T01:05:00Z", duration: 3000 },
+      { file: "2026/during.mp4", recordedAt: "2026-12-08T01:02:00Z", duration: 3500 },
+      { file: "2026/newer.mp4", recordedAt: "2026-12-09T01:00:00Z", duration: 600 },
+    ];
+    const ranked = recordingsForClass(list, { startsAtMs: start, durationMin: 60 });
+    expect(ranked.map((r) => [r.file, r.during])).toEqual([
+      ["2026/during.mp4", true],
+      ["2026/newer.mp4", false],
+      ["2026/old.mp4", false],
+    ]);
+    expect(recordingsForClass(list, null).every((r) => !r.during)).toBe(true);
+  });
+
+  it("signs a fresh playback link at view time (flag on), and never touches the stored record", async () => {
+    const { forView } = await import("@/lib/class-archive");
+    const stored = cls({ id: "c1", startsAtMs: at("2026-12-08T01:00:00Z"), video: { kind: "file", url: "", recording: "2026/c1.mp4" } });
+    const keep = { ...process.env };
+    try {
+      delete process.env.RECORDINGS_INGEST_SECRET;
+      delete process.env.RECORDINGS_LINK_SECRET;
+      delete process.env.RECORDINGS_BASE_URL;
+      expect(forView(stored).video).toEqual({ kind: "file", url: "", recording: "2026/c1.mp4" });
+      process.env.RECORDINGS_INGEST_SECRET = "i";
+      process.env.RECORDINGS_LINK_SECRET = "s";
+      process.env.RECORDINGS_BASE_URL = "https://recordings.example";
+      const v = forView(stored, 1_800_000_000).video;
+      expect(v?.kind === "file" && v.url).toMatch(/^https:\/\/recordings\.example\/2026\/c1\.mp4\?md5=[A-Za-z0-9_-]+&expires=1800021600$/);
+      expect(stored.video).toEqual({ kind: "file", url: "", recording: "2026/c1.mp4" });
+      const yt = cls({ id: "c2", startsAtMs: 0, video: { kind: "youtube", id: "aqz-KE-bpKQ" } });
+      expect(forView(yt)).toBe(yt);
+    } finally {
+      process.env = keep;
+    }
+  });
+
+  it("the replay player rests (Love's cover + words) when a recording's link could not be made", async () => {
+    const { default: ClassReplay } = await import("@/components/rooms/ClassReplay");
+    const html = renderToStaticMarkup(createElement(ClassReplay, { video: { kind: "file", url: "", recording: "2026/c1.mp4" }, title: "x" }));
+    expect(html).not.toContain("<video");
+    expect(html).toContain("resting");
+  });
+
+  it("the desk's calendar never breaks a class name mid-word (pac's mark at 390)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync("src/app/kit.css", "utf8");
+    const rule = css.match(/\.kitx-desk-cal-class\{[^}]*\}/)?.[0] ?? "";
+    expect(rule).not.toContain("anywhere");
+    expect(rule).toContain("word-break:normal");
+    expect(css).toMatch(/\.kitx-desk-cal-title\{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis/);
   });
 });

@@ -9,7 +9,7 @@ import { ROOMS } from "@/lib/matrix-rooms";
 import { sessionsFromCookieHeader } from "@/lib/member-auth";
 import { tierForSubject } from "@/lib/member-tier";
 import { TIERS } from "@/lib/entitlement";
-import { getClass } from "@/lib/class-archive";
+import { forView, getClass } from "@/lib/class-archive";
 import { classGate, CLASS_ID_RE } from "@/lib/class-archive-model";
 import { packageDoorLine } from "@/lib/room-access";
 
@@ -95,7 +95,7 @@ export default async function ClassPage({ params }: { params: Promise<{ slug: st
   return (
     <main className="mgmt-ground">
       <SiteHeader />
-      <ClassPageView cls={cls} roomTitle={room.title} slug={slug} nowMs={readNow()} />
+      <ClassPageView cls={forView(cls)} roomTitle={room.title} slug={slug} nowMs={readNow()} />
       <SiteFooter />
     </main>
   );

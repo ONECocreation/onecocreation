@@ -12,7 +12,8 @@ import {
   slugOf,
 } from "@/lib/class-archive";
 import { sendBlocker } from "@/lib/class-replay-letter";
-import type { ClassInput } from "@/lib/class-archive-model";
+import type { ClassInput, SiteRecordingChoice } from "@/lib/class-archive-model";
+import { recordingsEnabled, recordingsForRoom } from "@/lib/recordings";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,19 @@ function sameOrigin(request: Request): boolean {
   }
 }
 
+/** Round 3: the room's finished site recordings, for the desk's "attach a
+ *  site recording" picker. File names and times only; the signed link is
+ *  made when a class is drawn, never here and never stored. Flag off, or
+ *  the store unreadable = an empty list (the picker stays hidden). */
+async function roomRecordings(slug: string): Promise<SiteRecordingChoice[]> {
+  if (!recordingsEnabled()) return [];
+  try {
+    return (await recordingsForRoom(slug)).map((r) => ({ file: r.file, recordedAt: r.recordedAt, duration: r.duration }));
+  } catch {
+    return [];
+  }
+}
+
 export async function GET(request: Request) {
   const denied = gate(request);
   if (denied) return denied;
@@ -55,7 +69,8 @@ export async function GET(request: Request) {
     form: formFieldsFor(c),
     letterBlocker: sendBlocker(c, now),
   }));
-  return NextResponse.json({ ok: true, room: slug, rooms, classes, blobDirect: blobStoreEnabled(), now });
+  const recordings = await roomRecordings(slug);
+  return NextResponse.json({ ok: true, room: slug, rooms, classes, recordings, blobDirect: blobStoreEnabled(), now });
 }
 
 export async function POST(request: Request) {

@@ -28,7 +28,7 @@ import { recordingsEnabled } from "@/lib/recordings";
 import { READING_ROOM_SLUG } from "@/lib/reading-room";
 import { nextReading, DEFAULT_READING_SCHEDULE, type ReadingSchedule } from "@/lib/reading-schedule";
 import { RoomClassArchiveView } from "@/components/rooms/RoomClassArchive";
-import { listClasses } from "@/lib/class-archive";
+import { forView, listClasses } from "@/lib/class-archive";
 
 export const dynamic = "force-dynamic";
 
@@ -149,7 +149,7 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
    * A 429 answer renders honest words in RoomPresence, never a blank room. */
   const roster = door === "open" ? await rosterForRequest(room.id) : null;
   /* the class archive (pac, 2026-12-08): read only behind an open door */
-  const classes = door === "open" ? await listClasses(slug) : [];
+  const classes = door === "open" ? (await listClasses(slug)).map((c) => forView(c)) : [];
 
   /* TASK-245: the same pass-through shape as jitsiDomain/liveRoom above —
    * the Stage's video slot needs the meeting rail to know which studio to

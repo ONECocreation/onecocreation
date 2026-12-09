@@ -14,6 +14,7 @@ import {
   type ClassRecord,
 } from "@/lib/class-archive-model";
 import type { Tier } from "@/lib/entitlement";
+import { playbackUrl } from "@/lib/recordings";
 
 /**
  * THE CLASS ARCHIVE, the stored half. One doc per room, tenant-scoped:
@@ -144,6 +145,16 @@ export async function setLetterState(slug: string, id: string, patch: Partial<Cl
   list[at] = { ...list[at], letter: { ...(list[at].letter ?? {}), ...patch } };
   await writeRoom(slug, list);
   return list[at];
+}
+
+/** A class as it is DRAWN (round 3): a site recording gets a fresh signed
+ *  playback link (recordings.ts playbackUrl, PLAYBACK_TTL_SEC), made here at
+ *  view time and never stored. With the recordings flag off, or a bad file,
+ *  the url stays empty and the player says the replay is resting. Every
+ *  other class passes through untouched. */
+export function forView(c: ClassRecord, nowSec = Math.floor(Date.now() / 1000)): ClassRecord {
+  if (c.video?.kind !== "file" || !c.video.recording) return c;
+  return { ...c, video: { kind: "file", recording: c.video.recording, url: playbackUrl(c.video.recording, nowSec) ?? "" } };
 }
 
 /** The admin form's date/time fields for a stored class, in its own zone. */

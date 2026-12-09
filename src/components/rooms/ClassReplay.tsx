@@ -27,6 +27,18 @@ export default function ClassReplay({ video, title }: { video?: ClassVideo; titl
       </div>
     );
   }
+  if (video?.kind === "file" && !video.url) {
+    /* a site recording whose signed link could not be made just now
+       (round 3: the recordings flag is off on this deploy) */
+    return (
+      <>
+        <div className="kit-stage-media">
+          <img src={LOVE_COVER} alt="Love, with her open book" />
+        </div>
+        <p className="kit-note">The replay is resting for now. Please come back soon.</p>
+      </>
+    );
+  }
   if (video?.kind === "file") {
     return (
       <div className="kit-stage-media">
