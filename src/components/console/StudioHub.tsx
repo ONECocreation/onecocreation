@@ -34,6 +34,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import StudioRoom from "@/components/studio-overlay/StudioRoom";
 import GoLiveRoom, { type GoLiveMeeting } from "@/app/a/live/go-live-room";
+import ClassesDesk from "@/components/console/ClassesDesk";
 import { SectionHead, Chip } from "@/components/console/glass";
 import type { StudioDoc } from "@/lib/studio/doc";
 import type { StudioSceneId } from "@/lib/studio/scenes";
@@ -178,6 +179,9 @@ export default function StudioHub({
           meeting={meeting}
           youtube={youtube}
         />
+        {/* the class archive (pac, 2026-12-08): right under the live switch */}
+        <SectionHead label="Classes & replays" />
+        <ClassesDesk rooms={goLiveRooms.map((r) => ({ slug: r.slug, title: r.title, minTier: String(r.minTier ?? "all") }))} />
       </div>
     </div>
   );

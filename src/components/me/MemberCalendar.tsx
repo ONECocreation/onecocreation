@@ -64,12 +64,45 @@ export function buildBookingMarks(bookings: MemberBooking[] | null): CalendarDay
   };
 }
 
+/** The class archive (2026-12-08): a past class the member can open, as
+ *  /api/member/classes answers it (that route already applied the room's
+ *  door, the tier cascade). */
+export interface MemberClassDot {
+  id: string;
+  roomSlug: string;
+  title: string;
+  startsAtMs: number;
+  href: string;
+}
+
+/** The viewer's own calendar day for an instant: "YYYY-MM-DD". */
+function localDayKey(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Past classes become a dot on their day (the viewer's day), each a door
+ *  to the class page. Pure + exported for tests. */
+export function buildClassDots(classes: MemberClassDot[] | null, dayKey: (ms: number) => string = localDayKey): CalendarDayMarksLookup {
+  const byDay = new Map<string, MemberClassDot[]>();
+  for (const c of classes ?? []) {
+    const k = dayKey(c.startsAtMs);
+    byDay.set(k, [...(byDay.get(k) ?? []), c]);
+  }
+  return (cell): CalendarDayMarks | undefined => {
+    const hits = byDay.get(cell.civilKey);
+    if (!hits?.length) return undefined;
+    return { dots: hits.map((c) => ({ id: `${c.roomSlug}/${c.id}`, label: c.title, href: c.href })) };
+  };
+}
+
 /** The member's sessions, soonest first — each with its doors: join the
  *  meeting, copy the studio's location, message Love, cancel/reschedule.
  *  The calendar leads now; this list stays underneath for the per-session
  *  actions the grid has no room for. */
 export default function MemberCalendar() {
   const [bookings, setBookings] = useState<MemberBooking[] | null>(null);
+  const [classDots, setClassDots] = useState<MemberClassDot[] | null>(null);
   const [contactEmail, setContactEmail] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   /* "now" as of the visit (initializer — the one render-adjacent place
@@ -100,6 +133,11 @@ export default function MemberCalendar() {
         setContactEmail(d?.contactEmail ?? null);
       })
       .catch(() => setBookings([]));
+    /* the class archive's dots: past classes in rooms this member can open */
+    fetch("/api/member/classes", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { classes?: MemberClassDot[] } | null) => setClassDots(d?.classes ?? []))
+      .catch(() => setClassDots([]));
   }, []);
 
   /* TASK-385, Astra's plan review, block 968,061 — order is LOAD-BEARING
@@ -125,8 +163,9 @@ export default function MemberCalendar() {
          the events' own dates are the match, only the pill clock waits). */
       datedEventsMarksLookup(datedEvents, readingSchedule?.tz ?? "America/Denver"),
       buildBookingMarks(bookings),
+      buildClassDots(classDots),
     ),
-    [bookings, readingSchedule, housewarmingOn, bookTalkOn, qaOn, datedEvents],
+    [bookings, readingSchedule, housewarmingOn, bookTalkOn, qaOn, datedEvents, classDots],
   );
 
   function stepMonth(dir: -1 | 1) {
@@ -191,6 +230,7 @@ export default function MemberCalendar() {
           weekOfMonth={weekOfMonth}
           marks={marks}
           maxPills={MEMBER_CALENDAR_MAX_PILLS}
+          className="cal-fit"
         />
       ) : (
         <>
@@ -199,7 +239,7 @@ export default function MemberCalendar() {
             <p style={{ flex: 1, minWidth: 160, margin: 0, fontSize: ".82rem", color: "var(--ink-body)" }}>{header}</p>
             <button type="button" className="btn-round" aria-label="next month" onClick={() => stepMonth(1)}>›</button>
           </div>
-          <BftMonthGrid bftYear={bftYear} bftMonth={bftMonth} marks={marks} maxPills={MEMBER_CALENDAR_MAX_PILLS} />
+          <BftMonthGrid bftYear={bftYear} bftMonth={bftMonth} marks={marks} maxPills={MEMBER_CALENDAR_MAX_PILLS} className="cal-fit" />
         </>
       )}
 

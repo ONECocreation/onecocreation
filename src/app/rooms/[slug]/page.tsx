@@ -27,6 +27,8 @@ import { roomGate } from "@/lib/room-access";
 import { recordingsEnabled } from "@/lib/recordings";
 import { READING_ROOM_SLUG } from "@/lib/reading-room";
 import { nextReading, DEFAULT_READING_SCHEDULE, type ReadingSchedule } from "@/lib/reading-schedule";
+import { RoomClassArchiveView } from "@/components/rooms/RoomClassArchive";
+import { forView, listClasses } from "@/lib/class-archive";
 
 export const dynamic = "force-dynamic";
 
@@ -146,6 +148,8 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
    * room is closed to costs the homeserver NOTHING (no read, roster null).
    * A 429 answer renders honest words in RoomPresence, never a blank room. */
   const roster = door === "open" ? await rosterForRequest(room.id) : null;
+  /* the class archive (pac, 2026-12-08): read only behind an open door */
+  const classes = door === "open" ? (await listClasses(slug)).map((c) => forView(c)) : [];
 
   /* TASK-245: the same pass-through shape as jitsiDomain/liveRoom above —
    * the Stage's video slot needs the meeting rail to know which studio to
@@ -296,6 +300,7 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
           onCameraMxids={onCameraMxids}
           stageMxids={stageMxids}
           cameraDoor={cameraDoor}
+          lessonPathClasses={<RoomClassArchiveView slug={slug} classes={classes} nowMs={reading?.asOfMs ?? readNow()} />}
           fullScene={fullScene}
           fullSceneShowTitle={fullSceneShowTitle}
           fullSceneStartsAt={fullSceneStartsAt}
@@ -309,4 +314,9 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
       <SiteFooter />
     </main>
   );
+}
+
+/* the class archive's clock, kept out of RoomPage's body (the purity rule above) */
+function readNow(): number {
+  return Date.now();
 }

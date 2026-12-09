@@ -247,6 +247,7 @@ export function mergeDayMarks(...lookups: CalendarDayMarksLookup[]): CalendarDay
     let multiDay = false;
     let sawAny = false;
     const pills: CalendarEventPill[] = [];
+    const dots: NonNullable<CalendarDayMarks["dots"]> = [];
     for (const lookup of lookups) {
       const marks = lookup(cell);
       if (!marks) continue;
@@ -254,12 +255,14 @@ export function mergeDayMarks(...lookups: CalendarDayMarksLookup[]): CalendarDay
       if (marks.blackout) blackout = true;
       if (marks.multiDay) multiDay = true;
       if (marks.pills) pills.push(...marks.pills);
+      if (marks.dots) dots.push(...marks.dots);
     }
     if (!sawAny) return undefined;
     const result: CalendarDayMarks = {};
     if (blackout) result.blackout = true;
     if (multiDay) result.multiDay = true;
     if (pills.length > 0) result.pills = pills;
+    if (dots.length > 0) result.dots = dots;
     return result;
   };
 }
