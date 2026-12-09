@@ -172,7 +172,7 @@ export function Hero({ reading = DEFAULT_READING_SCHEDULE }: { session?: Visitor
               </div>
             </>
           )}
-          {/* Love's marks (block 979,231): the Ask a question door, under
+          {/* Love's marks (block 979,231): the Submit Q&A door, under
               the reading unit and apart from its rose button (pac's T-640
               pin: "break up the 2 buttons"), the house ghost like the
               meditation door below. Every visitor: the box needs no

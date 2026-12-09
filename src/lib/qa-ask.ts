@@ -1,5 +1,5 @@
 /**
- * Love's marks (via pac, block 979,231), mark 3 — THE ASK A QUESTION DOOR,
+ * Love's marks (via pac, block 979,231), mark 3 — THE Q&A QUESTION DOOR,
  * said once. The home hero, the /reading host card and the reading day's
  * Q&A row all open the Intuitive Q&A question box (/qa/questions,
  * QuestionsBox.tsx). The box needs no account (name and email optional),
@@ -11,12 +11,14 @@
  * Community menu. pac ruled C, "Both" (block 973,188), with one pin on R2:
  * "maybe break up the 2 buttons. add something for add intuitive q&a
  * question". The mockup branch (feat/task-640-qa-buttons) never became a
- * PR. Love's label is the menu row's own: "Ask a question".
+ * PR. Love's label was first the menu row's own, "Ask a question"; Love's
+ * mark (via pac, 2026-12-08) renamed the button "Submit Q&A". The Community
+ * menu row is Love's saved menu data and keeps its own words.
  *
  * Client-safe: plain strings, no imports.
  */
 export const QA_QUESTIONS_PATH = "/qa/questions";
-export const ASK_A_QUESTION = "Ask a question";
+export const ASK_A_QUESTION = "Submit Q&A";
 /** the host card's own line above the button (pac's pin: "add something
  *  for add intuitive q&a question"), in Love's first person like the card */
 export const ASK_A_QUESTION_LINE =

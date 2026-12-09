@@ -83,7 +83,7 @@ export default function QuestionsBox() {
   return (
     <>
       <p className="kicker">The Intuitive Q&amp;A</p>
-      <h2 className="kit-h2">Ask your question</h2>
+      <h2 className="kit-h2">Submit Q&A</h2>
       <p className="kit-text-quiet">
         Once a month, at the end of the month, Love takes a few of these in the Playground. Send yours ahead, right here.
       </p>

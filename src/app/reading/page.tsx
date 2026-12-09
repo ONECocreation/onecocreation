@@ -557,7 +557,7 @@ export default async function ReadingPage({
                       Back to the reading
                     </a>
                   </div>
-                  {/* Love's marks (block 979,231): restore the Ask a question
+                  {/* Love's marks (block 979,231): restore the Submit Q&A
                       button. T-640 R2 (desk card 972830, ruled C "Both", never
                       built), with pac's pin on that set: "break up the 2
                       buttons. add something for add intuitive q&a question" -

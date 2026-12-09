@@ -367,7 +367,7 @@ describe("the design-drift theme contract — kit.css carries exactly the RULED 
        kit.css, tokens only.
        Love's marks (block 979,231; T-640 R1, ruled C at desk card 972830)
        add one stem: kitx-day (the -stack end cell of the reading day's Q&A
-       row, Join/Unlock over Ask a question) - kit.css, layout only.
+       row, Join/Unlock over Submit Q&A) - kit.css, layout only.
        The class archive (pac, 2026-12-08) adds three stems: kitx-class
        (the room's Coming up / Past classes / class page rules), kitx-classes
        (the room section) and kitx-desk (Love's Classes & replays card in

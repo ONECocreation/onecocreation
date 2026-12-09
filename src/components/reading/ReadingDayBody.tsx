@@ -300,7 +300,7 @@ export default function ReadingDayBody({
           </span>
           {/* Love's marks (block 979,231; T-640 R1, ruled C "Both" at desk
               card 972830 and never built): the Q&A row carries a second
-              button, Ask a question, opening the question box. Same
+              button, Submit Q&A, opening the question box. Same
               kit-btn-sm, stacked under Join/Unlock (kitx-day-stack). */}
           <span className="kit-rows-end kitx-day-stack">
             {qaEntitled ? (
