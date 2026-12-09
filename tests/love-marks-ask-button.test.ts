@@ -26,6 +26,13 @@ describe("qa-ask.ts — the door said once", () => {
     expect(ASK_A_QUESTION_LINE).not.toMatch(/—|–/);
   });
 
+  it("the question box's heading matches the button: Submit Q&A", async () => {
+    const QuestionsBox = (await import("@/app/qa/questions/QuestionsBox")).default;
+    const html = renderToStaticMarkup(createElement(QuestionsBox));
+    expect(html).toContain('<h2 class="kit-h2">Submit Q&amp;A</h2>');
+    expect(html).not.toContain("Ask your question");
+  });
+
   it("the question box itself is a public page: no sign-in wall in front of it", async () => {
     const proxy = await read("src/proxy.ts");
     expect(proxy).not.toContain("/qa");

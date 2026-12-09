@@ -83,7 +83,9 @@ export default function QuestionsBox() {
   return (
     <>
       <p className="kicker">The Intuitive Q&amp;A</p>
-      <h2 className="kit-h2">Submit Q&A</h2>
+      {/* Love's mark (via pac, 2026-12-08): the heading reads Submit Q&A,
+          the same words as the button that opens this box (qa-ask.ts). */}
+      <h2 className="kit-h2">Submit Q&amp;A</h2>
       <p className="kit-text-quiet">
         Once a month, at the end of the month, Love takes a few of these in the Playground. Send yours ahead, right here.
       </p>
