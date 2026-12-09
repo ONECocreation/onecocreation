@@ -307,9 +307,8 @@
   color: var(--gold-deep);
   margin-bottom: 8px;
 }
-.cl-host__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-.cl-host__live { font-weight: 700; color: var(--ink-strong); }
-.cl-host__switch { display: inline-flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--ink-body); cursor: pointer; }
+.cl-host__live { font-weight: 700; color: var(--ink-strong); margin: 0 0 8px; }
+.cl-host__switch { margin-top: 10px; display: inline-flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--ink-body); cursor: pointer; }
 .cl-host__switch input { width: 18px; height: 18px; accent-color: var(--gold-deep); }
 .cl-host__note { margin-top: 8px; font-size: .82rem; color: var(--muted); }
 .cl-host__note a { color: var(--gold-deep); }
@@ -374,4 +373,17 @@
     letter-spacing: .6px;
     white-space: nowrap;
   }
+}
+
+/* Love's class buttons (round 2, pac's mark on #216): one deliberate row.
+   Alone (Go live / End) the button keeps its own width; with Record, two
+   equal columns, nowrap, tightened on a phone; Record's hint spans both. */
+.cl-host__actions { display: flex; align-items: center; gap: 8px; }
+.cl-host__actions--two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 400px; }
+.cl-host__actions--two .btn { width: 100%; min-width: 0; white-space: nowrap; }
+.cl-host__rec--on { border-color: var(--err); color: var(--ink-strong); }
+.cl-host__rec-hint { grid-column: 1 / -1; margin: 2px 0 0; font-size: .8rem; color: var(--muted); }
+.cl-host__rec-hint--err { color: var(--err); }
+@media (max-width: 480px) {
+  .cl-host__actions--two .btn { padding: 10px 6px; font-size: .78rem; letter-spacing: .5px; }
 }
