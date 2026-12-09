@@ -553,7 +553,7 @@
    sizing. */
 .kit-dated-events .kit-switch-row>.kit-btn{min-width:120px;box-sizing:border-box;text-align:center}
 /* Love's marks (block 979,231; T-640's ruled R1): the Q&A row's two
-   buttons (Join/Unlock, Ask a question) stack in the end cell, one width
+   buttons (Join/Unlock, Submit Q&A) stack in the end cell, one width
    each (the 256px rule above) */
 .kit-day .kitx-day-stack{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 @media (max-width:640px){

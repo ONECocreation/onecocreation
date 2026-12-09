@@ -5,24 +5,32 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 /**
- * Love's marks (via pac, block 979,231), mark 3: the Ask a question button
+ * Love's marks (via pac, block 979,231), mark 3: the Q&A question button
  * is back on the home page and the weekly reading page, opening the
  * Intuitive Q&A question box (/qa/questions). It is T-640's ruled-C build
  * (desk card 972830: R1 the reading-day Q&A row, R2 Love's host card, never
  * built), plus the home hero. The box needs no account, so the link is the
- * same for every visitor.
+ * same for every visitor. Love's mark (via pac, 2026-12-08): the button
+ * reads "Submit Q&A" (was "Ask a question"); markup escapes it Submit Q&amp;A.
  */
 
 const read = (p: string) => fs.readFile(path.join(process.cwd(), p), "utf8");
-const ASK = /<a [^>]*href="\/qa\/questions"[^>]*>Ask a question<\/a>/;
+const ASK = /<a [^>]*href="\/qa\/questions"[^>]*>Submit Q&amp;A<\/a>/;
 
 describe("qa-ask.ts — the door said once", () => {
   it("names the question box and Love's label", async () => {
     const { QA_QUESTIONS_PATH, ASK_A_QUESTION, ASK_A_QUESTION_LINE } = await import("@/lib/qa-ask");
     expect(QA_QUESTIONS_PATH).toBe("/qa/questions");
-    expect(ASK_A_QUESTION).toBe("Ask a question");
+    expect(ASK_A_QUESTION).toBe("Submit Q&A");
     expect(ASK_A_QUESTION_LINE).toContain("Intuitive Q&A");
     expect(ASK_A_QUESTION_LINE).not.toMatch(/—|–/);
+  });
+
+  it("the question box's heading matches the button: Submit Q&A", async () => {
+    const QuestionsBox = (await import("@/app/qa/questions/QuestionsBox")).default;
+    const html = renderToStaticMarkup(createElement(QuestionsBox));
+    expect(html).toContain('<h2 class="kit-h2">Submit Q&amp;A</h2>');
+    expect(html).not.toContain("Ask your question");
   });
 
   it("the question box itself is a public page: no sign-in wall in front of it", async () => {
@@ -33,7 +41,7 @@ describe("qa-ask.ts — the door said once", () => {
   });
 });
 
-describe("home — the hero carries Ask a question", () => {
+describe("home — the hero carries Submit Q&A", () => {
   it("renders the button under the reading unit, before the meditation door", async () => {
     const { Hero } = await import("@/components/sections");
     const html = renderToStaticMarkup(createElement(Hero, { session: null }));
@@ -42,7 +50,9 @@ describe("home — the hero carries Ask a question", () => {
     expect(ask).toBeGreaterThan(html.indexOf("Join the Weekly Reading"));
     expect(ask).toBeGreaterThan(html.indexOf("reading-book.webp"));
     expect(ask).toBeLessThan(html.indexOf("Receive the Free Meditation"));
-    expect(html).toMatch(/<a class="btn btn-ghost" href="\/qa\/questions">Ask a question<\/a>/);
+    expect(html).toMatch(/<a class="btn btn-ghost" href="\/qa\/questions">Submit Q&amp;A<\/a>/);
+    /* the old label is gone */
+    expect(html).not.toContain("Ask a question");
   });
 
   it("a signed-in visitor sees the same button", async () => {
@@ -54,7 +64,7 @@ describe("home — the hero carries Ask a question", () => {
   });
 });
 
-describe("/reading — the host card carries Ask a question, apart from Back to the reading", () => {
+describe("/reading — the host card carries Submit Q&A, apart from Back to the reading", () => {
   it("the source mounts it in its own row under its own Intuitive Q&A line", async () => {
     const src = await read("src/app/reading/page.tsx");
     const back = src.indexOf("Back to the reading");
@@ -70,7 +80,7 @@ describe("/reading — the host card carries Ask a question, apart from Back to 
   });
 });
 
-describe("/reading — the reading day's Q&A row carries Ask a question", () => {
+describe("/reading — the reading day's Q&A row carries Submit Q&A", () => {
   const base = {
     signedIn: false,
     tz: "America/Denver",
