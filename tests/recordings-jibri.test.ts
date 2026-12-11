@@ -310,3 +310,66 @@ describe("the Record control + the red line (pure)", () => {
     off();
   });
 });
+
+/* #215 made the call name secret (`onecocreation-heart-field-<16 hex>`);
+   the intake must still file it under the site slug the class desk's
+   picker reads, and the hex must never leak into a slug. */
+describe("the secret call name files under the site's room", () => {
+  beforeEach(() => flagOn());
+
+  it("hex-suffixed name → heart-field; legacy name → heart-field; unknown keeps its name", async () => {
+    const { slugFromJitsiRoom } = await import("@/lib/recordings");
+    const { liveCallRoomName } = await import("@/lib/live-call-name");
+    const secretName = liveCallRoomName("onecocreation", "heart-field");
+    expect(secretName).toMatch(/^onecocreation-heart-field-[0-9a-f]{16}$/);
+    // the kit's NAME_OK regex (oc-recordings.py) lets the secret name through
+    expect(secretName).toMatch(/^[a-z0-9-]{1,80}$/);
+    expect(slugFromJitsiRoom(secretName)).toBe("heart-field");
+    expect(slugFromJitsiRoom(secretName.toUpperCase())).toBe("heart-field");
+    expect(slugFromJitsiRoom("onecocreation-heart-field")).toBe("heart-field");
+    expect(slugFromJitsiRoom(liveCallRoomName("onecocreation", "weekly-reading"))).toBe("weekly-reading");
+    // a rotated secret / unlisted room: prefix and hex both stripped
+    expect(slugFromJitsiRoom("onecocreation-heart-field-0123456789abcdef")).toBe("heart-field");
+    expect(slugFromJitsiRoom("onecocreation-new-room-fedcba9876543210")).toBe("new-room");
+    // outside the prefix: kept whole
+    expect(slugFromJitsiRoom("someone-elses-room")).toBe("someone-elses-room");
+    expect(slugFromJitsiRoom("unknown-room")).toBe("unknown-room");
+  });
+
+  it("ingest with the hex room lands in recordingsForRoom('heart-field') and ends the live state there", async () => {
+    const { liveCallRoomName } = await import("@/lib/live-call-name");
+    const { setLive, getLive, recordingsForRoom } = await import("@/lib/recordings");
+    const room = liveCallRoomName("onecocreation", "heart-field");
+    await setLive("heart-field", true);
+    const before = (await recordingsForRoom("heart-field")).length;
+    const file = `2026/2026-12-10_1830Z_${room}.mp4`;
+    const { res } = await post({ ...FILE, room, file, url: `${BASE}/${file}`, recordedAt: "2026-12-10T18:30:00Z" });
+    expect(res.status).toBe(200);
+    const list = await recordingsForRoom("heart-field");
+    expect(list).toHaveLength(before + 1);
+    expect(list.find((e) => e.file === file)).toMatchObject({ slug: "heart-field", room });
+    expect((await getLive("heart-field")).on).toBe(false);
+    expect(await recordingsForRoom(room.slice("onecocreation-".length))).toEqual([]);
+  });
+
+  it("an entry already stored under recordings:room:heart-field-<hex> reads as heart-field", async () => {
+    const { liveCallRoomName } = await import("@/lib/live-call-name");
+    const { recordingsForRoom } = await import("@/lib/recordings");
+    const fs = await import("fs");
+    const path = await import("path");
+    const hexSlug = liveCallRoomName("onecocreation", "heart-field").slice("onecocreation-".length);
+    const store = path.join(process.cwd(), "data", "recordings.json");
+    const doc = fs.existsSync(store) ? JSON.parse(fs.readFileSync(store, "utf8")) : {};
+    const legacyFile = "2026/2026-12-09_0100Z_legacy.mp4";
+    doc[`recordings:room:${hexSlug}`] = {
+      v: JSON.stringify([{ room: `onecocreation-${hexSlug}`, slug: hexSlug, file: legacyFile, size: 1, duration: null, recordedAt: "2026-12-09T01:00:00Z", receivedAt: "2026-12-09T02:00:00Z", sessionId: "old" }]),
+    };
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    fs.writeFileSync(store, JSON.stringify(doc));
+    const list = await recordingsForRoom("heart-field");
+    const hit = list.find((e) => e.file === legacyFile);
+    expect(hit).toMatchObject({ slug: "heart-field" });
+    expect(list.filter((e) => e.file === legacyFile)).toHaveLength(1);
+    expect(list.every((e) => !/[0-9a-f]{16}/.test(e.slug))).toBe(true);
+  });
+});
