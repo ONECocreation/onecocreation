@@ -3,6 +3,8 @@ import { promises as fs } from "fs";
 import path from "path";
 import { vaultCommand, vaultConfigured } from "./entitlement";
 import { SPACE_NAME } from "./identity-config";
+import { liveCallRoomName } from "./live-call-name";
+import { ROOMS } from "./matrix-rooms";
 
 /**
  * RECORDINGS (block 979,318, lane oc-jibri-record): Love's Record button,
@@ -121,13 +123,55 @@ export function parseIngest(raw: string): IngestPayload | null {
   };
 }
 
-/** Jitsi room name -> the site's room slug ("onecocreation-heart-field" -> "heart-field").
- *  A room outside the site's prefix keeps its full name (still stored, keyed by it). */
-export function slugFromJitsiRoom(room: string, prefix = `${SPACE_NAME.trim() || "onecocreation"}-`): string {
-  /* the same prefix live.ts's liveRoomPrefix() builds; not imported, because
-     live.ts pulls in the mail rail and this file is on a webhook path */
-  const r = room.toLowerCase();
-  return r.startsWith(prefix) ? r.slice(prefix.length) : r;
+/** The site's room slugs — the same derivation live.ts's slugOfRoom() and
+ *  /rooms/[slug] use (not imported from live.ts: it pulls in the mail rail,
+ *  and this file is on a webhook path). Hidden rooms included: a hidden
+ *  room can still be recorded. */
+export function knownRoomSlugs(): string[] {
+  return ROOMS.map((r) => r.id.slice(1, r.id.indexOf(":")));
+}
+
+const HEX_TAIL = /-[0-9a-f]{16}$/;
+
+/** Jitsi room name -> the site's room slug.
+ *
+ *  Since #215 the call is `onecocreation-heart-field-<16 hex>` (an HMAC of
+ *  SEAT_SECRET, live-call-name.ts), so stripping the prefix alone filed a
+ *  Heart Field recording under `heart-field-<hex>`, where the class desk's
+ *  "attach a site recording" picker (recordingsForRoom("heart-field")) never
+ *  looks. Now, in order:
+ *   1. exact match against every known room's secret call name (the same
+ *      helper the room page and /live use), or its old guessable name;
+ *   2. strip the prefix AND a trailing `-<16 hex>` (a rotated secret, an
+ *      unlisted room) — the hex never stays in a slug;
+ *   3. a room outside the site's prefix keeps its full name (still stored,
+ *      keyed by it). */
+export function slugFromJitsiRoom(
+  room: string,
+  space = SPACE_NAME,
+  secret: string | null | undefined = process.env.SEAT_SECRET,
+  slugs: string[] = knownRoomSlugs(),
+): string {
+  // accepts the space ("onecocreation") or the old prefix form ("onecocreation-")
+  const ns = space.trim().replace(/-+$/, "") || "onecocreation";
+  const prefix = `${ns}-`;
+  const r = room.trim().toLowerCase();
+  for (const slug of slugs) {
+    if (r === liveCallRoomName(ns, slug, secret) || r === `${prefix}${slug}`) return slug;
+  }
+  if (!r.startsWith(prefix)) return r;
+  const rest = r.slice(prefix.length).replace(HEX_TAIL, "");
+  return rest || r;
+}
+
+/** The one key a pre-fix ingest could have written for a site room: the
+ *  secret call name minus the prefix (`heart-field-<hex>`). Null when there
+ *  is no secret (then the old code already filed it under the slug). */
+function legacyHexSlug(slug: string, space = SPACE_NAME, secret: string | null | undefined = process.env.SEAT_SECRET): string | null {
+  const ns = space.trim() || "onecocreation";
+  const name = liveCallRoomName(ns, slug, secret);
+  const bare = `${ns}-${slug}`;
+  return name === bare ? null : name.slice(ns.length + 1);
 }
 
 /* ── the store ────────────────────────────────────────────────────────
@@ -213,14 +257,28 @@ export async function spendNonce(sig: string): Promise<boolean> {
   return setOnce(NONCE_KEY(sig), INGEST_WINDOW_SEC * 2 + 60);
 }
 
-export async function recordingsForRoom(slug: string): Promise<RecordingEntry[]> {
-  const raw = await get(ROOM_KEY(slug));
+function parseList(raw: string | null): RecordingEntry[] {
   if (!raw) return [];
   try {
-    return JSON.parse(raw) as RecordingEntry[];
+    const d = JSON.parse(raw);
+    return Array.isArray(d) ? (d as RecordingEntry[]) : [];
   } catch {
     return [];
   }
+}
+
+export async function recordingsForRoom(slug: string): Promise<RecordingEntry[]> {
+  const list = parseList(await get(ROOM_KEY(slug)));
+  /* read-merge (block 979,3xx): anything a pre-fix ingest filed under
+     `recordings:room:<slug>-<hex>` reads as this room. The next fileRecording
+     writes the merged list under the clean key. */
+  const legacy = knownRoomSlugs().includes(slug) ? legacyHexSlug(slug) : null;
+  if (!legacy) return list;
+  const old = parseList(await get(ROOM_KEY(legacy)));
+  if (!old.length) return list;
+  const seen = new Set(list.map((e) => e.file));
+  const merged = [...list, ...old.filter((e) => !seen.has(e.file)).map((e) => ({ ...e, slug }))];
+  return merged.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)).slice(0, MAX_PER_ROOM);
 }
 
 /** "stored" = new; "duplicate" = this file was already filed (the box retried). */
