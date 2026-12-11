@@ -274,6 +274,13 @@
   }
 }
 
+/* the call stays with you (lane oc-call-pip): the live call's seat. The
+   dock's window sits exactly on the bridge inside it (absolute, inset 0),
+   so the seat is the positioned box; the bridge's own "Opening the room"
+   line steps aside (JitsiRoom says it inside the window). */
+.cl-stage-embed.cl-call-seat { position: relative; }
+.cl-call-seat .lrd-bridge-note { visibility: hidden; }
+
 /* the stage when dark: a real "next here" card instead of one grey line */
 .cl-video-stage:has(.cl-next-event) { aspect-ratio: auto; min-height: 220px; }
 .cl-next-event { max-width: 440px; display: flex; flex-direction: column; gap: 6px; }
