@@ -255,6 +255,9 @@
 .kit-seg-group{margin:10px 2px 6px}
 .kit-seg-block{display:block;margin-top:2px}
 .kit-seg-row[data-unavailable]{cursor:not-allowed;opacity:.6}
+.kit-seg-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.kit-seg-more>summary{cursor:pointer}
+.kit-seg-more>.kit-seg-list{margin-top:6px}
 .kit-seg-note{flex-basis:100%;padding-left:24px;font-size:.72rem;line-height:1.35;opacity:.75}
 
 /* ── STACK (TASK-382) ─────────────────────────────────────────────
@@ -866,6 +869,51 @@
 .kitx-chip{display:inline-block;border:1px solid var(--info);border-radius:999px;padding:0 10px;margin:0 2px;font-size:.85em;line-height:1.6;color:var(--ink);background:var(--mail-deep);white-space:nowrap;cursor:default;user-select:none}
 .kitx-chip::before{content:"Locked: "}
 .ProseMirror-selectednode.kitx-chip,.ProseMirror .kitx-chip.ProseMirror-selectednode{outline:2px solid var(--info);outline-offset:1px}
+/* Love's insert buttons (2026-12-10): Picture, Link and Button sit beside the
+   format squares with their words showing; the panel opens under them */
+.kitx-block>.kitx-even{flex-wrap:wrap}
+.kitx-insert-bar{display:inline-flex;flex-wrap:wrap;gap:8px;padding-left:8px;border-left:1px solid var(--glass-edge)}
+.kitx-insert-bar>.kit-btn{display:inline-flex;align-items:center;gap:6px;height:2.5rem}
+.kitx-insert-undo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.kitx-insert-undo>.kit-note{margin:0}
+.kitx-insert{border:2px solid var(--info);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--mail-deep);color:var(--ink);min-width:0}
+.kitx-insert-title{margin:0;font-size:1rem}
+.kitx-insert .kit-note{margin:0}
+.kitx-insert .kit-field{display:flex;flex-direction:column;gap:4px;text-align:left}
+.kitx-insert .kit-field-input{width:100%;box-sizing:border-box}
+.kitx-insert-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kitx-insert-shelf{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
+.kitx-insert-thumb{display:block;width:100%;aspect-ratio:1;padding:0;border:2px solid var(--glass-edge);border-radius:8px;overflow:hidden;background:var(--mail-panel);cursor:pointer}
+.kitx-insert-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.kitx-insert-thumb[aria-pressed=true]{border:3px solid var(--info)}
+.kitx-insert-layouts{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kitx-insert-layouts>legend{padding:0;margin-bottom:6px}
+.kitx-insert-layout{display:flex;align-items:center;gap:10px;border:1px solid var(--glass-edge);border-radius:10px;padding:10px;cursor:pointer;line-height:1.35}
+.kitx-insert-layout[data-on]{border:2px solid var(--info);padding:9px}
+.kitx-insert-layout small{color:var(--muted)}
+.kitx-insert-sketch{flex:0 0 44px;height:36px;display:flex;flex-direction:column;justify-content:space-between;padding:3px 8px;border:1px solid var(--glass-edge);border-radius:4px;box-sizing:border-box}
+.kitx-insert-sketch i{display:block;height:3px;background:var(--muted);border-radius:2px}
+.kitx-insert-sketch b{display:block;height:14px;background:var(--rose);border-radius:2px}
+.kitx-insert-sketch--banner{padding-inline:0}
+.kitx-insert-sketch--banner i{margin-inline:8px}
+.kitx-insert-sketch--banner b{border-radius:0}
+.kitx-insert-linkdemo{color:var(--rose);text-decoration:underline}
+.kitx-insert-pilldemo{display:inline-block;padding:2px 12px;border-radius:6px;background:linear-gradient(135deg,var(--pop-pink),var(--pop-rose));color:var(--rose-btn-ink);font-weight:700;letter-spacing:2px;font-size:11px}
+.kitx-insert-preview img{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:10px}
+.kitx-insert-preview--banner img{border-radius:0}
+@media (max-width:640px){.kitx-insert-layouts{grid-template-columns:1fr}}
+/* a picture or pink button in the letter, shown as itself with plain words (never its code) */
+.kitx-chipcard{border:1px dashed var(--glass-edge);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.kitx-chipcard-img{display:block;width:100%;height:auto;border-radius:10px 10px 0 0}
+.kitx-chipcard--banner{margin-inline:-34px;border-radius:0;border-inline:0}
+.kitx-chipcard--banner .kitx-chipcard-img{border-radius:0}
+.kitx-chipcard .kitx-letter-cta{padding:16px 12px 6px}
+.kitx-chipcard-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:var(--mail-deep)}
+.kitx-chipcard--banner .kitx-chipcard-bar{padding-inline:34px}
+.kitx-chipcard-words{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.4}
+.kitx-chipcard-words .kit-note{font-size:.8rem;overflow-wrap:anywhere}
+.kitx-chipcard>.kitx-insert{margin:0 12px 12px}
+@media (max-width:640px){.kitx-chipcard--banner{margin-inline:-18px}.kitx-chipcard--banner .kitx-chipcard-bar{padding-inline:18px}}
 /* the inbox check: the server's own render in a sandboxed frame */
 .kitx-frame{display:block;width:100%;height:520px;border:0;background:var(--cream)}
 

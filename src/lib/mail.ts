@@ -359,6 +359,22 @@ export function letterButton(href: string, label: string): string {
  * too dark for a dark card). The footer band stays its original light cream
  * (#efe9df, unflagged, an intentional sealed-letter close) with its own
  * dark ink, unaffected by the ground change. */
+/** The rich shell's words cell. A banner closes it, takes the full 600px
+ *  row, and opens a fresh one (richBodyBreak); one constant, so the two can
+ *  never drift. */
+export const RICH_BODY_TD = "padding:30px 34px 8px;font-size:15px;line-height:1.75;color:#E9E2F2;";
+
+/** Love's banner (2026-12-10): a full-width row in the middle of the words.
+ *  Only valid inside richShell's bodyHtml: it closes the words cell, writes
+ *  the row, and opens the next words cell. */
+export function richBodyBreak(rowHtml: string): string {
+  return `</td></tr>${rowHtml}<tr><td style="${RICH_BODY_TD}">`;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
+/** a words cell a banner left empty (a banner first or last) is dropped */
+const EMPTY_BODY_ROW = new RegExp(escapeRe(`<tr><td style="${RICH_BODY_TD}">`) + "\\s*" + escapeRe("</td></tr>"), "g");
+
 export function richShell(letter: RichLetter): string {
   const cards = (letter.sections ?? [])
     .map(
@@ -389,7 +405,7 @@ export function richShell(letter: RichLetter): string {
     </tr></table>
   </td></tr>
   ${letter.heroUrl ? `<tr><td style="background:#0e0c18;"><a href="${site()}"><img src="${abs(letter.heroUrl)}" width="600" alt="" style="display:block;width:100%;"/></a></td></tr>` : ""}
-  <tr><td style="padding:30px 34px 8px;font-size:15px;line-height:1.75;color:#E9E2F2;">${letter.bodyHtml}</td></tr>
+  ${`<tr><td style="${RICH_BODY_TD}">${letter.bodyHtml}</td></tr>`.replace(EMPTY_BODY_ROW, "")}
   ${cards ? `<tr><td style="padding:6px 34px 8px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${cards}</table></td></tr>` : ""}
   ${letter.cta ? `<tr><td align="center" style="padding:26px 34px 34px;">${pill(letter.cta.href, letter.cta.label, "lg", "cta", letter.cta.width)}</td></tr>` : ""}
   <tr><td bgcolor="#efe9df" style="background:#efe9df;padding:22px 34px;">

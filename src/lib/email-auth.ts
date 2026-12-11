@@ -69,6 +69,26 @@ export async function verifyCode(email: string, code: string): Promise<boolean> 
  *  source `welcome`, the `welcome` letter, the free meditation) only behind
  *  a won claim, so a repeat sign-in — or a raced double submit — never
  *  re-pours them. */
+/** Love's letter groups (2026-12-10): which of these emails have EVER signed
+ *  in with the email door. The first-sign-in marker is written once per
+ *  email and never cleared, so it is the house's record of "this soul is a
+ *  member", even when the list record still carries an older door's source
+ *  (a footer join who later signed in). Read in chunks with MGET; a vault
+ *  error throws, and the caller refuses the group (never guesses). */
+export async function signedInEmails(emails: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  const all = [...new Set(emails.map((e) => e.toLowerCase()))];
+  for (let i = 0; i < all.length; i += 100) {
+    const chunk = all.slice(i, i + 100);
+    const res = (await kv(["MGET", ...chunk.map(welcomedKey)])) as (string | null)[] | null;
+    if (!Array.isArray(res)) throw new Error("email auth: MGET answered nothing");
+    chunk.forEach((e, n) => {
+      if (res[n] != null) out.add(e);
+    });
+  }
+  return out;
+}
+
 export async function claimFirstSignIn(email: string): Promise<boolean> {
   const res = await kv(["SET", welcomedKey(email), String(Date.now()), "NX"]);
   return res === "OK";

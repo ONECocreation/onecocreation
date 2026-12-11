@@ -53,8 +53,9 @@ interface ApiLetter {
 interface Segment {
   source: string;
   count: number;
-  /** pac's ruling 2026-12-07: the paid-member groups (the route names them) */
-  group?: "paid";
+  /** pac's ruling 2026-12-07: the paid-member groups (the route names them);
+   *  Love's groups 2026-12-10: All members and One-week pass holders */
+  group?: "paid" | "members";
   label?: string;
   /** who is skipped and why, or why the paid list can't be read */
   note?: string;
@@ -67,6 +68,8 @@ export function segmentWords(segment: string, labels: Record<string, string> = {
   if (segment === "all") return "everyone";
   if (labels[segment]) return labels[segment];
   if (segment === "paid:all") return "All paid members";
+  if (segment === "members:all") return "All members";
+  if (segment === "members:pass") return "One-week pass holders";
   if (segment.startsWith("paid:")) return `paid members, tier ${segment.slice(5)}`;
   return segment;
 }
@@ -231,6 +234,36 @@ export function testSendOutcomeLine(o: TestSendOutcome): string {
     case "err":
       return o.reason;
   }
+}
+
+/** Love's order (2026-12-10): Public, All members, One-week pass holders,
+ *  the three tiers, All paid members. The sign-up doors are not here (they
+ *  sit folded under "More"). Pure, pinned in tests. */
+export function orderPickerRows<T extends { source: string; group?: string }>(segments: T[]): T[] {
+  const rank = (s: T): number => {
+    if (s.source === "all") return 0;
+    if (s.source === "members:all") return 1;
+    if (s.source === "members:pass") return 2;
+    if (s.source === "paid:A") return 3;
+    if (s.source === "paid:B") return 4;
+    if (s.source === "paid:C") return 5;
+    if (s.source === "paid:all") return 6;
+    return s.group ? 7 : -1;
+  };
+  return segments.filter((s) => rank(s) >= 0).sort((a, b) => rank(a) - rank(b));
+}
+
+/** one group's row in plain words: the name, the live count, and who is skipped */
+function SegmentRow({ s, checked, onPick }: { s: Segment; checked: boolean; onPick: () => void }) {
+  const words = s.source === "all" ? "Public: everyone on the list" : s.label ?? s.source;
+  return (
+    <label className={s.group ? "flex flex-wrap items-center gap-2 kit-seg-row" : "flex items-center gap-2"} data-unavailable={s.unavailable ? "" : undefined} style={{ ...field, cursor: "pointer" }}>
+      <input type="radio" name="segment" checked={checked} disabled={s.unavailable} onChange={onPick} />
+      <span className="flex-1">{words}</span>
+      <span style={{ fontSize: ".75rem", color: "var(--muted)" }}>{s.count} {s.count === 1 ? "person" : "people"}</span>
+      {s.note && !s.unavailable && <span className="kit-seg-note">{s.note}</span>}
+    </label>
+  );
 }
 
 const POLL_EVERY_MS = 15_000;
@@ -402,9 +435,11 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
   const subject = letter?.override?.subject ?? letter?.default?.subject ?? letter?.title ?? "";
   const hasBody = !!(letter?.override?.body ?? letter?.default?.body)?.trim();
   const count = segments.find((s) => s.source === segment)?.count ?? 0;
-  const doorSegments = segments.filter((s) => s.group !== "paid");
+  const pickerRows = orderPickerRows(segments);
+  const doorSegments = segments.filter((s) => !s.group && s.source !== "all");
   const paidSegments = segments.filter((s) => s.group === "paid");
   const paidUnavailable = paidSegments.find((s) => s.unavailable)?.note;
+  const memberUnavailable = segments.find((s) => s.group === "members" && s.unavailable)?.note;
   const segmentLabels: Record<string, string> = Object.fromEntries(
     segments.filter((s) => s.label).map((s) => [s.source, s.label as string]),
   );
@@ -680,27 +715,38 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
 
       <SectionHead label="Send to the list" />
       <div style={glassCard}>
-        <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
-          {[...doorSegments, ...paidSegments].map((s) => (
+        {/* Love's picker (2026-12-10): plain-word groups first, the sign-up doors folded away below */}
+        <ul className="kit-seg-list" data-picker="groups">
+          {pickerRows.map((s, n) => (
             <li key={s.source} data-segment={s.source}>
-              {s.source === paidSegments[0]?.source && (
+              {s.group === "members" && pickerRows[n - 1]?.group !== "members" && memberUnavailable && (
+                <p className="kit-note kit-note-err kit-seg-block" role="status">{memberUnavailable} The member groups cannot be sent to.</p>
+              )}
+              {s.group === "paid" && pickerRows[n - 1]?.group !== "paid" && (
                 <p className="kit-note kit-seg-group" data-group="paid">
                   <b>Paid members</b> (monthly memberships, on the letters list)
                   {paidUnavailable && <span className="kit-note kit-note-err kit-seg-block" role="status">{paidUnavailable} These groups cannot be sent to.</span>}
                 </p>
               )}
-              <label className={s.group === "paid" ? "flex flex-wrap items-center gap-2 kit-seg-row" : "flex items-center gap-2"} data-unavailable={s.unavailable ? "" : undefined} style={{ ...field, cursor: "pointer" }}>
-                <input type="radio" name="segment" checked={segment === s.source} disabled={s.unavailable} onChange={() => pickSegment(s.source)} />
-                <span className="flex-1">{s.source === "all" ? "All: the whole list" : s.label ?? s.source}</span>
-                <span style={{ fontSize: ".75rem", color: "var(--muted)" }}>{s.count} {s.count === 1 ? "person" : "people"}</span>
-                {s.note && !s.unavailable && <span className="kit-seg-note">{s.note}</span>}
-              </label>
+              <SegmentRow s={s} checked={segment === s.source} onPick={() => pickSegment(s.source)} />
             </li>
           ))}
-          {segments.length === 0 && (
-            <li style={{ fontSize: ".75rem", color: "var(--muted)" }}>no subscriber vault configured. The list is unreadable here</li>
-          )}
         </ul>
+        {doorSegments.length > 0 && (
+          <details className="mt-2 kit-seg-more" data-picker="doors" open={doorSegments.some((s) => s.source === segment) || undefined}>
+            <summary className="kit-note">More: by where they signed up</summary>
+            <ul className="kit-seg-list">
+              {doorSegments.map((s) => (
+                <li key={s.source} data-segment={s.source}>
+                  <SegmentRow s={s} checked={segment === s.source} onPick={() => pickSegment(s.source)} />
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {segments.length === 0 && (
+          <p className="kit-note">no subscriber vault configured. The list is unreadable here</p>
+        )}
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input type="datetime-local" value={sendAt} onChange={(e) => pickTime(e.target.value)} aria-label="Send time, Mountain Time" className="console-field kit-field-sm" style={fieldSm} />

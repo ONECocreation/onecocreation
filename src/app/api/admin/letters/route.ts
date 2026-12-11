@@ -21,6 +21,7 @@ import { subscriberSegments, subscribersConfigured, listSubscribers } from "@/li
 import { operatorFromCookieHeader } from "@/lib/operator-auth";
 import { isPaidSegment, loadPaidAudience, paidGroupNote } from "@/lib/paid-letters";
 import { effectiveAutoSlot } from "@/lib/reading-letters";
+import { isMemberNamespace, loadMemberAudience, memberGroupNote } from "@/lib/member-letters";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +61,7 @@ export async function GET(request: Request) {
     source: string;
     count: number;
     /** pac's ruling 2026-12-07: the paid-member groups ride beside the doors */
-    group?: "paid";
+    group?: "paid" | "members";
     label?: string;
     note?: string;
     unavailable?: boolean;
@@ -69,8 +70,21 @@ export async function GET(request: Request) {
     const all = await listSubscribers();
     // a door named "paid:..." (the public sign-up takes any source word) would
     // shadow a paid group, so such a door is never offered as a segment
-    const doors = (await subscriberSegments()).filter((s) => !isPaidSegment(s.source));
+    const doors = (await subscriberSegments()).filter((s) => !isPaidSegment(s.source) && !isMemberNamespace(s.source));
     segments = [{ source: "all", count: all.length }, ...doors];
+    // Love's groups (2026-12-10): All members and One-week pass holders,
+    // live counts or an honest 0 with the reason (never "all")
+    const members = await loadMemberAudience();
+    for (const g of members.groups) {
+      segments.push({
+        source: g.id,
+        count: members.available ? g.count : 0,
+        group: "members",
+        label: g.label,
+        note: members.available ? memberGroupNote(g) : members.reason,
+        ...(members.available ? {} : { unavailable: true }),
+      });
+    }
     // the paid groups: live counts, or an honest 0 with the reason (never "all")
     const paid = await loadPaidAudience();
     for (const g of paid.groups) {

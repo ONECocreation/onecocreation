@@ -16,6 +16,7 @@ import { queueTestCopy } from "@/lib/test-send";
 import { moveDelivery } from "@/lib/mailbox";
 import { sendLetterToList } from "@/lib/list-send";
 import { isPaidSegment, loadPaidAudience, parsePaidSegment } from "@/lib/paid-letters";
+import { isMemberNamespace, isMemberSegment, loadMemberAudience } from "@/lib/member-letters";
 
 import { operatorFromCookieHeader } from "@/lib/operator-auth";
 
@@ -105,6 +106,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, reason: `Not sent. ${paid.reason}` }, { status: 503 });
     }
     list = paid.recipients[source] ?? [];
+    if (list.length === 0) {
+      return NextResponse.json({ ok: false, reason: "Nobody in this group can receive a letter right now.", expected: 0 }, { status: 409 });
+    }
+  } else if (isMemberNamespace(source)) {
+    // Love's groups (2026-12-10): All members / One-week pass holders, read
+    // from the members records; unreadable = REFUSED, never widened
+    if (!isMemberSegment(source)) {
+      return NextResponse.json({ ok: false, reason: "unknown members group" }, { status: 400 });
+    }
+    const members = await loadMemberAudience();
+    if (!members.available) {
+      return NextResponse.json({ ok: false, reason: `Not sent. ${members.reason}` }, { status: 503 });
+    }
+    list = members.recipients[source] ?? [];
     if (list.length === 0) {
       return NextResponse.json({ ok: false, reason: "Nobody in this group can receive a letter right now.", expected: 0 }, { status: 409 });
     }
