@@ -765,6 +765,10 @@ button.mgmt-rooms-btn{display:none}
   box-shadow:var(--pop-shadow)}
 .nav-sub a{display:block;padding:9px 18px;color:var(--nav-gold);font-size:.82rem;letter-spacing:.04em;text-transform:uppercase}
 .nav-sub a:hover{color:var(--nav-hover,var(--gold-2))}
+/* block 979,629: a label Love keeps in her exact capitals (doTERRA) — the
+   menu row's keepCase flag or the brand-spelling rule, src/lib/nav-case.ts.
+   Each selector out-ranks the uppercase rule it answers. */
+.site-nav a.nav-exact,.site-nav .nav-link.nav-exact,.nav-sub a.nav-exact,.site-footer .fnav a.nav-exact{text-transform:none}
 /* hover-open, click-through (Admiral, 0018.05.15): the sub is always in the
    DOM and breathes open on hover/focus; the close lingers .18s so the cursor
    can cross the 8px gap (the ::before bridge catches it too). */

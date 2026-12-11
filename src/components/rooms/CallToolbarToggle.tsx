@@ -10,11 +10,12 @@ import { TOOLBAR_PREF_KEY, toolbarAlwaysVisible, type ToolbarPref } from "@/lib/
  * Ours, beside the frame (never laid over Jitsi's own toolbar). "Always
  * show the call buttons" sets Jitsi's `toolbarConfig.alwaysVisible`; off
  * lets Jitsi fade the bar as usual. The choice is kept per person in this
- * browser's localStorage (`oc-call-toolbar`); until they choose: always
- * shown, on every device (pac's decision 1, round 2; call-config.ts).
+ * browser's localStorage (`oc-call-toolbar`); until they choose: the
+ * buttons fade when idle, on every device (pac, block 979,629, reversing
+ * round 2's always-shown default; call-config.ts).
  *
- * First paint is the default (shown; no window on the server); a saved
- * "hide when idle" settles right after mount, before the call has booted.
+ * First paint is the default (hide when idle; no window on the server); a
+ * saved "always show" settles right after mount, before the call has booted.
  */
 const CHANGED = "oc-call-toolbar-change";
 /* a choice that couldn't be saved (private mode) still holds for this visit */
@@ -42,7 +43,7 @@ function snapshot(): boolean {
 }
 
 export function useToolbarPref(): [boolean, (shown: boolean) => void] {
-  const shown = useSyncExternalStore(subscribe, snapshot, () => true);
+  const shown = useSyncExternalStore(subscribe, snapshot, () => false);
   const choose = useCallback((next: boolean) => {
     const v: ToolbarPref = next ? "shown" : "auto";
     unsaved = v;

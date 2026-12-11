@@ -19,9 +19,9 @@
  *
  * The toolbar's show/hide (ruling 3) is `toolbarConfig.alwaysVisible`,
  * chosen per person and kept in that browser's localStorage. Default:
- * ALWAYS SHOWN on every device (pac's decision 1, round 2, 2026-12-08:
- * "always show the buttons by default"); a member can still choose
- * "hide when idle" with our switch, remembered per person.
+ * HIDE WHEN IDLE on every device (pac, block 979,629, reversing #215
+ * round 2's always-shown default); anyone can tick "Always show the call
+ * buttons", remembered per person.
  */
 
 /** The member toolbar: the /reading guest list (JitsiRoom.tsx's
@@ -113,12 +113,13 @@ export function hostCallOverwrite(opts: { toolbarAlwaysVisible: boolean }): Reco
 export const TOOLBAR_PREF_KEY = "oc-call-toolbar";
 export type ToolbarPref = "shown" | "auto";
 
-/** 640px is the house's phone line (kit.css). Round 2: the default no
- *  longer depends on it — shown everywhere (pac's decision 1). */
+/** 640px is the house's phone line (kit.css). The default does not depend
+ *  on it: the buttons fade when idle everywhere until the person chooses
+ *  (pac, block 979,629; round 2's "always shown" default is reversed). */
 export const PHONE_MAX_WIDTH = 640;
 export function defaultToolbarPref(_viewportWidth: number): ToolbarPref {
   void _viewportWidth;
-  return "shown";
+  return "auto";
 }
 
 /** A stored value, read honestly: anything but the two words = no choice. */

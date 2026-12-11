@@ -9,6 +9,7 @@ import { READING_PAGE_PATH, READING_ROOM_PATH } from "@/lib/reading-room";
 import { LIVE_WITH_LOVE_URL } from "@/lib/live-with-love";
 import { COLLABORATIONS_HREF, COLLABORATIONS_SUBS, DOTERRA_TAB_LABEL, PLACEHOLDER_NAV_HREFS, doterraLink } from "@/lib/collab-tabs";
 import { qrDrawing } from "@/lib/doterra-qr";
+import { caseFlag, exactClass } from "@/lib/nav-case";
 
 /**
  * The consolidated nav (Admiral, 0018.05.13): main doors with sub-menus, so
@@ -46,8 +47,10 @@ import { qrDrawing } from "@/lib/doterra-qr";
 
 export interface MenuItem {
   label: string;
+  /** the row's saved capitals flag (absent = the brand-spelling rule, nav-case.ts) */
+  keepCase?: boolean;
   href: string;
-  subs?: { label: string; href: string }[];
+  subs?: { label: string; href: string; keepCase?: boolean }[];
 }
 
 /** Every real route a nav item may point to: its plain name (the editor's
@@ -211,12 +214,12 @@ export function buildMenu(s: SiteConfig | null): MenuItem[] {
   for (const item of nav.items) {
     const rawChildren = item.children ?? [];
     if (rawChildren.length === 0) {
-      if (item.href && pageOn(s, item.href)) menu.push({ label: item.label, href: item.href });
+      if (item.href && pageOn(s, item.href)) menu.push({ label: item.label, href: item.href, ...caseFlag(item) });
       continue;
     }
-    const subs = rawChildren.filter((c) => pageOn(s, c.href)).map((c) => ({ label: c.label, href: c.href }));
+    const subs = rawChildren.filter((c) => pageOn(s, c.href)).map((c) => ({ label: c.label, href: c.href, ...caseFlag(c) }));
     if (subs.length === 0) continue;
-    menu.push({ label: item.label, href: item.href && pageOn(s, item.href) ? item.href : subs[0].href, subs });
+    menu.push({ label: item.label, href: item.href && pageOn(s, item.href) ? item.href : subs[0].href, subs, ...caseFlag(item) });
   }
   return menu;
 }
@@ -339,16 +342,16 @@ export default function NavMenu() {
                  spacing — house.css:679 already resets a button's chrome);
                  NO inline typography, so the tab matches its siblings
                  exactly (Number One's note on the mockup) */
-              <button type="button" className="nav-link"
+              <button type="button" className={`nav-link${exactClass(m)}`}
                 onClick={() => { setOpen(false); setDoterra(true); }}>
                 {m.label}
               </button>
             ) : isOutsideHref(m.href) ? (
-              <a className="nav-link" href={m.href} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
+              <a className={`nav-link${exactClass(m)}`} href={m.href} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
                 {m.label}
               </a>
             ) : (
-            <Link className={`nav-link${tabHere(m) ? " is-here" : ""}`} href={m.href}
+            <Link className={`nav-link${tabHere(m) ? " is-here" : ""}${exactClass(m)}`} href={m.href}
               prefetch={PLACEHOLDER_NAV_HREFS.has(m.href) ? false : undefined}
               aria-current={tabHere(m) ? "page" : undefined} onClick={() => setOpen(false)}>
               {m.label}
@@ -357,11 +360,11 @@ export default function NavMenu() {
             {m.subs && (
               <div className="nav-sub">
                 {m.subs.map((s) => isOutsideHref(s.href) ? (
-                  <a key={s.href} href={s.href} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
+                  <a key={s.href} href={s.href} className={exactClass(s).trim() || undefined} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
                     {s.label}
                   </a>
                 ) : (
-                  <Link key={s.href} href={s.href} className={here(s.href) ? "is-here" : undefined}
+                  <Link key={s.href} href={s.href} className={`${here(s.href) ? "is-here" : ""}${exactClass(s)}`.trim() || undefined}
                     prefetch={PLACEHOLDER_NAV_HREFS.has(s.href) ? false : undefined}
                     aria-current={here(s.href) ? "page" : undefined} onClick={() => setOpen(false)}>
                     {s.label}

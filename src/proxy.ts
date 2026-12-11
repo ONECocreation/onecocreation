@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { roomsDoorRedirect } from "@/lib/rooms-door";
 import { hasValidSessionEdge } from "@/lib/member-auth-edge";
+import { isOperatorWritePath, operatorRequestRefusal } from "@/lib/operator-csrf";
 
 /**
  * The rooms' front door (see src/lib/rooms-door.ts). Everything else passes
@@ -21,10 +22,26 @@ import { hasValidSessionEdge } from "@/lib/member-auth-edge";
  * caller, no reason to leave it on the compat path.
  */
 export async function proxy(request: NextRequest) {
+  /* block 979,629: the operator cookie is SameSite=Lax now, so an operator
+     write must prove it came from this site (src/lib/operator-csrf.ts). */
+  const path = request.nextUrl.pathname;
+  if (isOperatorWritePath(path)) {
+    const refused = operatorRequestRefusal(request.method, path, request.headers);
+    if (refused) return NextResponse.json({ ok: false, reason: refused }, { status: 403 });
+    return NextResponse.next();
+  }
   const hasSession = await hasValidSessionEdge(request.headers.get("cookie"));
   const to = roomsDoorRedirect(request.nextUrl.pathname, hasSession);
   if (!to) return NextResponse.next();
   return NextResponse.redirect(new URL(to, request.url));
 }
 
-export const config = { matcher: ["/rooms/:path*", "/live", "/live/:path*"] };
+/* the operator paths must match OPERATOR_WRITE_PATHS (pinned by tests/operator-csrf.test.ts);
+   Next needs this list as literals */
+export const config = {
+  matcher: [
+    "/rooms/:path*", "/live", "/live/:path*",
+    "/api/admin/:path*", "/api/brand/:path*", "/api/copilot/:path*", "/api/mail/:path*",
+    "/api/media/:path*", "/api/puck/:path*", "/api/recordings/:path*", "/api/tickets/:path*",
+  ],
+};

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { field, Sheet } from "@/components/console/glass";
+import { caseFlag, exactClass, keepCaseToSave, navKeepsCase } from "@/lib/nav-case";
 import Button from "@/components/kit/Button";
 import Card from "@/components/kit/Card";
 import { PAGE_CATALOG, buildDefaultMenu, buildMenu, type MenuItem } from "@/components/NavMenu";
@@ -95,8 +96,9 @@ function menuToNav(menu: MenuItem[]): NavItem[] {
     id: m.href,
     label: m.label,
     href: m.href,
+    ...caseFlag(m),
     ...(m.subs && m.subs.length
-      ? { children: m.subs.map((s): NavChild => ({ id: s.href, label: s.label, href: s.href })) }
+      ? { children: m.subs.map((s): NavChild => ({ id: s.href, label: s.label, href: s.href, ...caseFlag(s) })) }
       : {}),
   }));
 }
@@ -114,28 +116,40 @@ interface RowView {
   href?: string;
   /** child rows under a tab (empty for a child or a single page) */
   kids: number;
+  /** the saved capitals flag (absent = the brand-spelling rule) */
+  keepCase?: boolean;
 }
 
 function viewAt(rows: NavItem[], at: RowRef): RowView | null {
   if (at.parent === null) {
     const r = rows[at.index];
-    return r ? { at, label: r.label, href: r.href, kids: r.children?.length ?? 0 } : null;
+    return r ? { at, label: r.label, href: r.href, kids: r.children?.length ?? 0, ...caseFlag(r) } : null;
   }
   const c = rows[at.parent]?.children?.[at.index];
-  return c ? { at, label: c.label, href: c.href, kids: 0 } : null;
+  return c ? { at, label: c.label, href: c.href, kids: 0, ...caseFlag(c) } : null;
 }
 
-function renameAt(rows: NavItem[], at: RowRef, label: string): NavItem[] {
+/** a row with its new name and its capitals choice (the flag is saved only
+    when it differs from the brand-spelling rule for that name) */
+function withLabel<T extends { label: string; keepCase?: boolean }>(row: T, label: string, keep: boolean): T {
+  const { keepCase: gone, ...rest } = row;
+  void gone;
+  return { ...rest, label, ...keepCaseToSave(label, keep) } as T;
+}
+
+function renameAt(rows: NavItem[], at: RowRef, label: string, keep?: boolean): NavItem[] {
   const next = rows.slice();
   if (at.parent === null) {
-    if (!next[at.index]) return rows;
-    next[at.index] = { ...next[at.index], label };
+    const row = next[at.index];
+    if (!row) return rows;
+    next[at.index] = keep === undefined ? { ...row, label } : withLabel(row, label, keep);
     return next;
   }
   const header = next[at.parent];
   const kids = (header?.children ?? []).slice();
-  if (!kids[at.index]) return rows;
-  kids[at.index] = { ...kids[at.index], label };
+  const kid = kids[at.index];
+  if (!kid) return rows;
+  kids[at.index] = keep === undefined ? { ...kid, label } : withLabel(kid, label, keep);
   next[at.parent] = { ...header, children: kids };
   return next;
 }
@@ -184,7 +198,7 @@ function BarPreview({ config, rows }: { config: SiteConfig; rows: NavItem[] }) {
           <Button
             key={m.label}
             variant="quiet"
-            className="menued-preview-tab"
+            className={`menued-preview-tab${exactClass(m)}`}
             aria-pressed={shown?.label === m.label}
             onClick={() => setOpen(m.label)}
           >
@@ -195,11 +209,28 @@ function BarPreview({ config, rows }: { config: SiteConfig; rows: NavItem[] }) {
       {shown?.subs && (
         <div className="menued-preview-subs">
           {shown.subs.map((s) => (
-            <span key={s.href + s.label}>{s.label}</span>
+            <span key={s.href + s.label} className={exactClass(s).trim() || undefined}>{s.label}</span>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+/** "Keep my exact capitals": off, the menu shows the name in capitals like
+    every tab; on, exactly as typed (doTERRA). Shows what the bar will draw. */
+function KeepCaseBox({ id, name, keep, onChange }: { id: string; name: string; keep: boolean; onChange: (v: boolean) => void }) {
+  const shown = (name.trim() || "…");
+  return (
+    <label htmlFor={id} className="menued-keepcase">
+      <input id={id} type="checkbox" checked={keep} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        Keep my exact capitals
+        <span style={{ display: "block", color: "var(--muted)", fontSize: ".78rem" }}>
+          The menu will show: <b data-testid="keepcase-shows">{keep ? shown : shown.toUpperCase()}</b>
+        </span>
+      </span>
+    </label>
   );
 }
 
@@ -210,10 +241,11 @@ function ChangeSheet({
   rows: NavItem[];
   view: RowView;
   onClose: () => void;
-  onApply: (name: string, place: PlaceRef) => void;
+  onApply: (name: string, place: PlaceRef, keep: boolean) => void;
   onRemove: () => void;
 }) {
   const [name, setName] = useState(view.label);
+  const [keep, setKeep] = useState(navKeepsCase(view));
   const [where, setWhere] = useState<number | null>(view.at.parent);
   // "Its place there": a final index in the chosen level, counted without this row
   const [pos, setPos] = useState<number>(view.at.index);
@@ -232,6 +264,7 @@ function ChangeSheet({
         <label htmlFor="menued-name">Name on the menu</label>
         <input id="menued-name" className="console-field" style={field} value={name} maxLength={60}
           onChange={(e) => setName(e.target.value)} />
+        <KeepCaseBox id="menued-keepcase" name={name} keep={keep} onChange={setKeep} />
         <label htmlFor="menued-where">Where it sits</label>
         <select id="menued-where" className="console-field" style={field}
           value={where === null ? "top" : String(where)}
@@ -249,7 +282,7 @@ function ChangeSheet({
             <option key={k} value={k + 1}>{k + 1 === level.length ? `Last, after ${x.label}` : `After ${x.label}`}</option>
           ))}
         </select>
-        <Button variant="second" className="kit-pill" onClick={() => onApply(name.trim() || view.label, { parent: where, index: posIndex })}>Done</Button>
+        <Button variant="second" className="kit-pill" onClick={() => onApply(name.trim() || view.label, { parent: where, index: posIndex }, keep)}>Done</Button>
         <Button variant="second" className="kit-pill" onClick={onRemove}>Take it off the menu</Button>
         <Button variant="second" className="kit-pill" onClick={onClose}>Never mind</Button>
       </div>
@@ -265,11 +298,12 @@ function TabSheet({
   rows: NavItem[];
   index: number;
   onClose: () => void;
-  onApply: (name: string, href: string, pos: number) => void;
+  onApply: (name: string, href: string, pos: number, keep: boolean) => void;
   onRemove: () => void;
 }) {
   const tab = rows[index];
   const [name, setName] = useState(tab.label);
+  const [keep, setKeep] = useState(navKeepsCase(tab));
   const [href, setHref] = useState(tab.href ?? "");
   const [pos, setPos] = useState(index);
   const others = rows.filter((_, i) => i !== index);
@@ -280,6 +314,7 @@ function TabSheet({
         <h2>{tab.label}</h2>
         <label htmlFor="menub-tname">Name on the menu</label>
         <input id="menub-tname" className="console-field" style={field} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+        <KeepCaseBox id="menub-tkeepcase" name={name} keep={keep} onChange={setKeep} />
         <label htmlFor="menub-topens">The page it opens</label>
         <select id="menub-topens" className="console-field" style={field} value={href} onChange={(e) => setHref(e.target.value)}>
           <option value="">None, a heading only</option>
@@ -292,7 +327,7 @@ function TabSheet({
             <option key={k} value={k + 1}>{k + 1 === others.length ? `Last, after ${x.label}` : `After ${x.label}`}</option>
           ))}
         </select>
-        <Button variant="second" className="kit-pill" onClick={() => onApply(name.trim() || tab.label, href, pos)}>Done</Button>
+        <Button variant="second" className="kit-pill" onClick={() => onApply(name.trim() || tab.label, href, pos, keep)}>Done</Button>
         <Button variant="second" className="kit-pill" onClick={onRemove}>Take the tab off the menu</Button>
         <Button variant="second" className="kit-pill" onClick={onClose}>Never mind</Button>
       </div>
@@ -622,8 +657,8 @@ export default function NavEditor() {
           rows={rows}
           view={changeView}
           onClose={() => setSheet(null)}
-          onApply={(name, place) => {
-            let next = renameAt(rows, changeView.at, name);
+          onApply={(name, place, keep) => {
+            let next = renameAt(rows, changeView.at, name, keep);
             const samePlace = place.parent === changeView.at.parent && place.index === changeView.at.index;
             if (!samePlace) next = moveRowTo(next, changeView.at, place);
             if (next !== rows) change(next);
@@ -639,9 +674,11 @@ export default function NavEditor() {
           rows={rows}
           index={sheet.index}
           onClose={() => setSheet(null)}
-          onApply={(name, href, pos) => {
+          onApply={(name, href, pos, keep) => {
             const tab = rows[sheet.index];
-            const mine = { ...tab, label: name } as NavItem;
+            const { keepCase: was, ...bare } = tab;
+            void was;
+            const mine = { ...bare, label: name, ...keepCaseToSave(name, keep) } as NavItem;
             if (href) mine.href = href; else delete mine.href;
             if (!mine.href && !(mine.children ?? []).length) mine.children = [];
             const rest = rows.filter((_, i) => i !== sheet.index);

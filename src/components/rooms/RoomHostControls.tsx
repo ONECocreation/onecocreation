@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { APP_FALLBACK_MS, appDevice, appStoreUrl, appleDeviceNoun, jitsiAppLink, type AppDevice } from "@/lib/jitsi-app";
 
 /**
  * LOVE HOSTS FROM INSIDE THE ROOM (Heart Field phase 1, item 1; pac's
@@ -33,6 +34,81 @@ export type HostAction = "open" | "close";
 export function hostLiveBody(action: HostAction, slug: string, classId?: string): { action: HostAction; room?: string; classId?: string } {
   if (action !== "open") return { action };
   return classId ? { action, room: slug, classId } : { action, room: slug };
+}
+
+/** block 979,629: which app link this browser needs ("apple": iPhone or
+ *  iPad, an iPadOS iPad reporting itself as a Mac included; "android"), or
+ *  null on a computer. Read on the client; the server render says null, so
+ *  the page never hydrates differently. */
+const noSubscribe = () => () => {};
+function useAppDevice(): AppDevice | null {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => appDevice({ userAgent: navigator.userAgent, platform: navigator.platform, maxTouchPoints: navigator.maxTouchPoints }),
+    () => null,
+  );
+}
+
+function useAppleNoun(): "iPhone" | "iPad" {
+  return useSyncExternalStore(noSubscribe, () => appleDeviceNoun(navigator.userAgent), () => "iPad");
+}
+
+/** The plain line on an iPad or phone: why the app, and what stays here. */
+export function appShareNote(device: AppDevice, live: boolean, noun: "iPhone" | "iPad" = "iPad"): string {
+  const why = device === "apple"
+    ? `Screen sharing isn't possible in Safari on ${noun}. To share, open this room in the Jitsi Meet app.`
+    : "Screen sharing isn't possible in a phone's browser. To share, open this room in the Jitsi Meet app.";
+  return live
+    ? `${why} Keep this page open and your call here joined: Go live, Record and End are pressed here.`
+    : `${why} Go live first, and the app button appears here.`;
+}
+
+/** block 979,629: "Open in Jitsi Meet app", beside "Open it in its own tab".
+ *  The https address always opens a browser tab (the app's universal links
+ *  are Jitsi's own domains only), so this uses the app's own scheme
+ *  (src/lib/jitsi-app.ts, with the Jitsi source it was checked against).
+ *  If the page is still in front after APP_FALLBACK_MS, the app didn't take
+ *  over (not installed), and the store link appears. Host only: it is built
+ *  from the host-only call address and never shows that address as words. */
+export function JitsiAppButton({ device, directCallUrl, initialFallback = false }: { device: AppDevice; directCallUrl: string; initialFallback?: boolean }) {
+  const link = jitsiAppLink(directCallUrl, device);
+  const [fallback, setFallback] = useState(initialFallback);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const away = () => {
+      if (document.visibilityState === "hidden" && timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+      }
+    };
+    document.addEventListener("visibilitychange", away);
+    window.addEventListener("pagehide", away);
+    return () => {
+      document.removeEventListener("visibilitychange", away);
+      window.removeEventListener("pagehide", away);
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+  if (!link) return null;
+  const tried = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      if (document.visibilityState === "visible") setFallback(true);
+    }, APP_FALLBACK_MS);
+  };
+  return (
+    <>
+      <a className="btn btn-gold btn-sm cl-host__app" href={link} onClick={tried}>Open in Jitsi Meet app</a>
+      {fallback && (
+        <span className="cl-host__store" role="status">
+          No app yet? <a href={appStoreUrl(device)} target="_blank" rel="noopener noreferrer">
+            {device === "apple" ? "Get Jitsi Meet from the App Store" : "Get Jitsi Meet from Google Play"}
+          </a>
+        </span>
+      )}
+    </>
+  );
 }
 
 export function memberSharePatch(slug: string, on: boolean): { rooms: Record<string, { memberShare: "on" | "off" }> } {
@@ -73,6 +149,8 @@ export default function RoomHostControls({
 }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const device = useAppDevice();
+  const noun = useAppleNoun();
 
   async function act(action: HostAction) {
     setBusy(true);
@@ -158,8 +236,12 @@ export default function RoomHostControls({
           {/* round 2 (pac's pin on pair 14): the link on a line of its own */}
           <p className="cl-host__tab">
             <a href={directCallUrl} target="_blank" rel="noopener noreferrer">Open it in its own tab</a>
+            {device && <JitsiAppButton device={device} directCallUrl={directCallUrl} />}
           </p>
         </>
+      )}
+      {device && directCallUrl && (
+        <p className="cl-host__note cl-host__ipad" data-testid="host-app-note">{appShareNote(device, live, noun)}</p>
       )}
       {note && <p className="cl-host__note" role="status">{note}</p>}
     </div>

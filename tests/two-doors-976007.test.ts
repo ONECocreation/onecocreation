@@ -108,8 +108,9 @@ describe("5a — 11:11 Live with Love opens her YouTube lives", () => {
     expect(isOutsideHref("/classes")).toBe(false);
     const src = await read("src/components/NavMenu.tsx");
     // the tab and the row both branch on isOutsideHref into a plain <a>
-    expect(src).toMatch(/isOutsideHref\(m\.href\) \? \(\s*<a className="nav-link" href=\{m\.href\} target="_blank" rel="noreferrer"/);
-    expect(src).toMatch(/isOutsideHref\(s\.href\) \? \(\s*<a key=\{s\.href\} href=\{s\.href\} target="_blank" rel="noreferrer"/);
+    // (block 979,629: each may also wear nav-exact, the keep-my-capitals class)
+    expect(src).toMatch(/isOutsideHref\(m\.href\) \? \(\s*<a className=\{`nav-link\$\{exactClass\(m\)\}`\} href=\{m\.href\} target="_blank" rel="noreferrer"/);
+    expect(src).toMatch(/isOutsideHref\(s\.href\) \? \(\s*<a key=\{s\.href\} href=\{s\.href\} className=\{exactClass\(s\)\.trim\(\) \|\| undefined\} target="_blank" rel="noreferrer"/);
   });
 
   it("a saved menu row may carry an outside address (the storage allow-list admits https)", async () => {

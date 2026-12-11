@@ -6,7 +6,7 @@ import {
   MEMBER_COOKIE,
 } from "@/lib/member-auth";
 import { getEntry, normalizeSpace } from "@/lib/registry";
-import { OPERATOR_COOKIE } from "@/lib/operator-auth";
+import { operatorSetCookie } from "@/lib/operator-auth";
 import { spaceForHost } from "@/lib/identity-config";
 
 function sessionCookie(value: string, maxAge: number): HeadersInit {
@@ -182,7 +182,7 @@ export async function DELETE(request: Request) {
   );
   headers.append(
     "Set-Cookie",
-    `${OPERATOR_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`
+    operatorSetCookie("", 0)
   );
   return Response.json({ ok: true }, { headers });
 }

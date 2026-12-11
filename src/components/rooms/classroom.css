@@ -355,7 +355,13 @@
 
 /* Host card (pair 14): the "own tab" link sits on its own line */
 .cl-host__tab { margin-top: 6px; font-size: .82rem; }
-.cl-host__tab a { color: var(--gold-deep); font-weight: 600; }
+.cl-host__tab a:not(.btn) { color: var(--gold-deep); font-weight: 600; }
+/* block 979,629: "Open in Jitsi Meet app" sits beside the own-tab link on an
+   iPad or phone (RoomHostControls JitsiAppButton); the store link, when the
+   app didn't open, wraps under them */
+.cl-host__tab:has(.cl-host__app) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.cl-host__store { flex-basis: 100%; color: var(--muted); }
+.cl-host__ipad { padding-top: 8px; border-top: 1px dashed var(--glass-edge, rgba(197,110,139,.35)); }
 
 /* Room tabs on a phone (pac's pin on pair 02): "Playground · Lesson Path ·
    Events" in ONE row down to a 320 px phone: the row spans the width, the

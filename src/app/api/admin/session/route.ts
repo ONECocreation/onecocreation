@@ -5,7 +5,8 @@ import {
   operatorsConfigured,
   isOperatorNpub,
   hasOperatorEmailSeat,
-  OPERATOR_COOKIE,
+  operatorSetCookie,
+  renewedOperatorCookie,
 } from "@/lib/operator-auth";
 import { memberFromRequest } from "@/lib/member-auth";
 import { getEntry } from "@/lib/registry";
@@ -32,7 +33,10 @@ export async function GET(request: Request) {
       { status: 401 }
     );
   }
-  return Response.json({ ok: true, operator });
+  /* block 979,629: renew on use. Every console page asks this on load, so a
+     keyed session that is used at least once a month never runs out. */
+  const renewed = renewedOperatorCookie(request.headers.get("cookie"));
+  return Response.json({ ok: true, operator }, renewed ? { headers: { "Set-Cookie": renewed } } : undefined);
 }
 
 /* Sign in: a fresh PACS-CONSOLE-<ts> challenge signed by an allowlisted key. */
@@ -53,7 +57,7 @@ export async function POST(request: Request) {
     { ok: true, operator: result.pubkey },
     {
       headers: {
-        "Set-Cookie": `${OPERATOR_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000`,
+        "Set-Cookie": operatorSetCookie(token),
       },
     }
   );
