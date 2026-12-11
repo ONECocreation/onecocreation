@@ -101,23 +101,24 @@ describe("member call settings (item 3, rulings 3–5)", () => {
   });
 });
 
-describe("the per-person show/hide default (round 2, pac's decision 1)", () => {
-  it("ALWAYS SHOWN by default on every device, until the person chooses", () => {
+describe("the per-person show/hide default (pac, block 979,629: hide when idle again)", () => {
+  it("HIDE WHEN IDLE by default on every device, until the person chooses", () => {
     for (const w of [320, 390, 640, 641, 1024, 1440, 2560]) {
-      expect(defaultToolbarPref(w)).toBe("shown");
-      expect(toolbarAlwaysVisible(null, w)).toBe(true);
+      expect(defaultToolbarPref(w)).toBe("auto");
+      expect(toolbarAlwaysVisible(null, w)).toBe(false);
     }
   });
-  it("a stored choice wins either way; junk reads as no choice (= shown)", () => {
+  it("a stored choice wins either way; junk reads as no choice (= hide when idle)", () => {
     expect(toolbarAlwaysVisible("auto", 390)).toBe(false);
     expect(toolbarAlwaysVisible("auto", 1440)).toBe(false);
+    expect(toolbarAlwaysVisible("shown", 390)).toBe(true);
     expect(toolbarAlwaysVisible("shown", 1440)).toBe(true);
     expect(parseToolbarPref("yes")).toBeNull();
-    expect(toolbarAlwaysVisible("yes", 1440)).toBe(true);
+    expect(toolbarAlwaysVisible("yes", 1440)).toBe(false);
   });
-  it("the switch's first paint is shown too, and its label never swaps", () => {
+  it("the switch's first paint is the default (unticked), and its label never swaps", () => {
     const t = src("src/components/rooms/CallToolbarToggle.tsx");
-    expect(t).toContain("useSyncExternalStore(subscribe, snapshot, () => true)");
+    expect(t).toContain("useSyncExternalStore(subscribe, snapshot, () => false)");
     expect(t).toContain("<span>Always show the call buttons</span>");
     expect(t).not.toContain("Call buttons: hide when idle");
   });

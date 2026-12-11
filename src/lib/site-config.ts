@@ -1,3 +1,4 @@
+import { caseFlag } from "./nav-case.ts";
 import { promises as fs, readFileSync } from "fs";
 import { ROOMS } from "./matrix-rooms.ts";
 import { roomPath } from "./reading-room.ts";
@@ -49,10 +50,16 @@ export interface NavChild {
   id: string;
   label: string;
   href: string;
+  /** true: the label shows exactly as typed; false: menu capitals; absent:
+      the brand-spelling rule (src/lib/nav-case.ts) */
+  keepCase?: boolean;
 }
 export interface NavItem {
   id: string;
   label: string;
+  /** true: the label shows exactly as typed; false: menu capitals; absent:
+      the brand-spelling rule (src/lib/nav-case.ts) */
+  keepCase?: boolean;
   /** headers may omit href (pure grouping) or carry one (click-through) */
   href?: string;
   /** one level only — the editor never nests a child under a child */
@@ -605,7 +612,7 @@ function sanitizeNavChild(raw: unknown): NavChild | null {
   if (!navHrefOk(href)) return null;
   const label = typeof o.label === "string" && o.label.trim() ? o.label.trim().slice(0, 60) : href;
   const id = typeof o.id === "string" && o.id.trim() ? o.id.trim().slice(0, 300) : href;
-  return { id, label, href };
+  return { id, label, href, ...caseFlag(o) };
 }
 
 /** One top-level row: a leaf (href) or a header (children), one level of
@@ -641,7 +648,7 @@ function sanitizeNavItem(raw: unknown): NavItem | null {
   const label = typeof o.label === "string" && o.label.trim() ? o.label.trim().slice(0, 60) : fallbackLabel;
   const fallbackId = href ?? `header-${children[0]?.id ?? "x"}`;
   const id = typeof o.id === "string" && o.id.trim() ? o.id.trim().slice(0, 60) : fallbackId;
-  return { id, label, ...(href ? { href } : {}), ...(migrated.length ? { children: migrated } : headingOnly ? { children: [] } : {}) };
+  return { id, label, ...caseFlag(o), ...(href ? { href } : {}), ...(migrated.length ? { children: migrated } : headingOnly ? { children: [] } : {}) };
 }
 
 /** The whole nav doc → known-good rows, or `undefined` when there's nothing

@@ -962,6 +962,7 @@
 .kit-btn.menued-preview-tab[aria-pressed="true"]{border-bottom-color:currentColor}
 .menued-preview-subs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--glass-edge)}
 .menued-preview-subs span{font-size:.7rem;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-body);white-space:nowrap}
+.menued-preview .kit-btn.menued-preview-tab.nav-exact,.menued-preview-subs span.nav-exact{text-transform:none}
 .menued-cards{display:flex;flex-direction:column;gap:12px;margin:0 0 14px}
 .menued-card.is-into{box-shadow:0 0 0 2px var(--lavender)}
 .menued-rows{border-top:0}
@@ -981,6 +982,9 @@
 .menued-sheet .menued-label{text-align:center;margin:0}
 .menued-sheet label{font-size:.82rem;font-weight:700;color:var(--ink-body)}
 .menued-sheet input,.menued-sheet select{width:100%;box-sizing:border-box;height:44px}
+/* block 979,629: "Keep my exact capitals" — a plain checkbox beside its words */
+.menued-sheet .menued-keepcase{display:flex;gap:10px;align-items:flex-start;font-weight:600}
+.menued-sheet .menued-keepcase input[type=checkbox]{width:20px;height:20px;flex:none;margin:2px 0 0;accent-color:var(--gold-deep)}
 .menued-sheet .kit-btn.kit-pill{width:100%}
 .menued-sheet p{margin:0;font-size:.86rem;line-height:1.5;color:var(--ink-body);text-align:center}
 @media(max-width:640px){.menued-rows>li.menued-row .kit-btn.kit-pill{padding:0 14px}}
