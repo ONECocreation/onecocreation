@@ -87,6 +87,11 @@ export type PaidAudience =
       groups: PaidGroupCount[];
       /** recipients per group id; emails stay in memory, never logged */
       recipients: Record<string, string[]>;
+      /** every paid member's email, on the list or not (the All members
+       *  group in member-letters.ts unions these, then applies the list) */
+      paidEmails?: string[];
+      /** paid members with a key sign-in only (no email to mail) */
+      keyOnly?: number;
     }
   | { available: false; reason: string; groups: PaidGroupCount[] };
 
@@ -152,7 +157,7 @@ export async function buildPaidAudience(input: {
     recipients[PAID_ALL].push(email);
     recipients[`paid:${tier}`].push(email);
   }
-  return { available: true, groups, recipients };
+  return { available: true, groups, recipients, paidEmails: [...byEmail.keys()].sort(), keyOnly: noEmailTiers.length };
 }
 
 /** The live audience: gates first, then the records. Never throws. */

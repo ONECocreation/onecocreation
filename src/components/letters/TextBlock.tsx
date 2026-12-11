@@ -13,6 +13,7 @@ import HardBreak from "@tiptap/extension-hard-break";
 import { UndoRedo } from "@tiptap/extensions";
 import { Button, Field } from "@/components/kit";
 import { LINK_REFUSAL, admitsLinkAddress, type LetterDoc } from "@/lib/letter-model";
+import InsertDialog, { type InsertMode, type InsertResult } from "./InsertDialog";
 
 /**
  * T-604 (letters 553a): ONE text block of the letter, edited right where it
@@ -69,10 +70,15 @@ export interface TextBlockProps {
   onChange: (doc: LetterDoc) => void;
   /** the plain reason this block cannot be saved yet, shown under it */
   problem?: string;
+  /** Love's insert buttons: put a picture or button line at the cursor.
+   *  `before` / `after` are this block's words on each side of the cursor. */
+  onInsertLine?: (before: LetterDoc, line: string, after: LetterDoc) => void;
 }
 
-export default function TextBlock({ id, doc, onChange, problem }: TextBlockProps) {
+export default function TextBlock({ id, doc, onChange, problem, onInsertLine }: TextBlockProps) {
   const [linkOpen, setLinkOpen] = useState(false);
+  /* the insert panel, and the cursor it was opened at (the panel takes the focus) */
+  const [insert, setInsert] = useState<{ mode: InsertMode; from: number; to: number; words: string } | null>(null);
   const [address, setAddress] = useState("");
   const [linkError, setLinkError] = useState("");
 
@@ -146,6 +152,29 @@ export default function TextBlock({ id, doc, onChange, problem }: TextBlockProps
     setLinkError("");
   }
 
+  function openInsert(mode: InsertMode) {
+    if (!editor) return;
+    const { from, to } = editor.state.selection;
+    setLinkOpen(false);
+    setInsert({ mode, from, to, words: editor.state.doc.textBetween(from, to, " ") });
+  }
+
+  /** the panel's answer, placed exactly where the cursor was */
+  function placeInsert(r: InsertResult) {
+    if (!editor || !insert) return;
+    const size = editor.state.doc.content.size;
+    const from = Math.min(insert.from, size);
+    const to = Math.min(Math.max(insert.to, from), size);
+    if (r.kind === "link") {
+      editor.chain().focus().insertContentAt({ from, to }, { type: "text", text: r.words, marks: [{ type: "link", attrs: { href: r.href } }] }).run();
+    } else if (onInsertLine) {
+      const before = editor.state.doc.cut(0, from).toJSON() as LetterDoc;
+      const after = editor.state.doc.cut(to).toJSON() as LetterDoc;
+      onInsertLine(before, r.line, after);
+    }
+    setInsert(null);
+  }
+
   function removeLink() {
     editor?.chain().focus().extendMarkRange("link").unsetLink().run();
     setLinkOpen(false);
@@ -170,7 +199,30 @@ export default function TextBlock({ id, doc, onChange, problem }: TextBlockProps
             <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
           </Icon>
         </Button>
+        {onInsertLine && (
+          <span className="kitx-insert-bar" role="group" aria-label="Insert at the cursor">
+            <Button sm variant="second" onClick={() => openInsert("picture")} aria-expanded={insert?.mode === "picture"} title="Insert a picture at the cursor">
+              <Icon><rect width="18" height="18" x="3" y="3" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></Icon>
+              <span>Picture</span>
+            </Button>
+            <Button sm variant="second" onClick={() => openInsert("link")} aria-expanded={insert?.mode === "link"} title="Insert a link at the cursor">
+              <Icon>
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+              </Icon>
+              <span>Link</span>
+            </Button>
+            <Button sm variant="second" onClick={() => openInsert("button")} aria-expanded={insert?.mode === "button"} title="Insert a pink button at the cursor">
+              <Icon><rect width="20" height="10" x="2" y="7" rx="5" /><path d="M8 12h8" /></Icon>
+              <span>Button</span>
+            </Button>
+          </span>
+        )}
       </div>
+      {insert && (
+        <InsertDialog key={`${insert.mode}-${insert.from}`} id={`${id}-insert`} mode={insert.mode} initial={{ words: insert.words }}
+          onDone={placeInsert} onCancel={() => { setInsert(null); editor?.commands.focus(); }} />
+      )}
       {linkOpen && (
         <form className="kit-inline-form" onSubmit={(e) => { e.preventDefault(); applyLink(); }}>
           <Field id={`${id}-link`} label="Link address" value={address} placeholder="https://... or /page"
