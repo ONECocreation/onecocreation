@@ -51,7 +51,7 @@ function sameOrigin(request: Request): boolean {
 async function roomRecordings(slug: string): Promise<SiteRecordingChoice[]> {
   if (!recordingsEnabled()) return [];
   try {
-    return (await recordingsForRoom(slug)).map((r) => ({ file: r.file, recordedAt: r.recordedAt, duration: r.duration }));
+    return (await recordingsForRoom(slug)).map((r) => ({ file: r.file, recordedAt: r.recordedAt, duration: r.duration, ...(r.classId ? { classId: r.classId } : {}) }));
   } catch {
     return [];
   }

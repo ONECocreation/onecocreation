@@ -46,21 +46,27 @@ export interface SiteRecordingChoice {
   file: string;
   recordedAt: string;
   duration: number | null;
+  /** block 980,0xx: Love went live from this class's page while it ran */
+  classId?: string;
 }
 
 /** The desk's recording picker: the room's recordings with the ones made
  *  DURING this class (30 min before it starts to 3 h after it ends) first,
- *  each group newest first. */
+ *  each group newest first.
+ *  Block 980,0xx: a recording TIED to this class (Love went live from the
+ *  class's own page, recordings.ts classForRecording) leads above all, and
+ *  counts as during whatever the clock says (a class held a day late). */
 export function recordingsForClass<R extends SiteRecordingChoice>(
   list: R[],
-  cls: { startsAtMs: number; durationMin: number } | null,
-): (R & { during: boolean })[] {
+  cls: { id?: string; startsAtMs: number; durationMin: number } | null,
+): (R & { during: boolean; tied: boolean })[] {
   const at = (r: R) => Date.parse(r.recordedAt) || 0;
+  const tied = (r: R) => !!cls?.id && r.classId === cls.id;
   const during = (r: R) =>
-    !!cls && at(r) >= cls.startsAtMs - 30 * 60_000 && at(r) <= cls.startsAtMs + (cls.durationMin + 180) * 60_000;
+    tied(r) || (!!cls && at(r) >= cls.startsAtMs - 30 * 60_000 && at(r) <= cls.startsAtMs + (cls.durationMin + 180) * 60_000);
   return list
-    .map((r) => ({ ...r, during: during(r) }))
-    .sort((a, b) => Number(b.during) - Number(a.during) || at(b) - at(a));
+    .map((r) => ({ ...r, during: during(r), tied: tied(r) }))
+    .sort((a, b) => Number(b.tied) - Number(a.tied) || Number(b.during) - Number(a.during) || at(b) - at(a));
 }
 
 /** What a file is, for the little icon beside it (🎵 📄 🎥 📎). */

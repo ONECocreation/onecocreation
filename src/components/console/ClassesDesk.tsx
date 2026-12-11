@@ -384,7 +384,7 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
                   {recordingsForClass(recordings, current).map((r) => (
                     <option key={r.file} value={r.file}>
                       {recordingWords(r, draft.tz)}
-                      {r.during ? " · during this class" : ""}
+                      {r.tied ? " · recorded from this class" : r.during ? " · during this class" : ""}
                     </option>
                   ))}
                   {draft.recording && !recordings.some((r) => r.file === draft.recording) && <option value={draft.recording}>{draft.recording}</option>}

@@ -14,6 +14,9 @@ import {
 } from "@/lib/live";
 import { getStudioDoc, saveStudioDoc } from "@/lib/studio/roster";
 import { isStudioScene } from "@/lib/studio/scenes";
+import { CLASS_ID_RE } from "@/lib/class-archive-model";
+import { getClass } from "@/lib/class-archive";
+import { endClassTie, startClassTie } from "@/lib/recordings";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +67,9 @@ interface OpenBody {
   scene?: string;
   startsInMinutes?: number;
   minutes?: number;
+  /** block 980,0xx: Go live pressed on a CLASS page — the session (and any
+   *  recording made in it) belongs to this class of `room` */
+  classId?: string;
 }
 
 export async function GET(request: Request) {
@@ -138,7 +144,7 @@ export async function POST(request: Request) {
 
   if (body.action === "after-hours-clear") {
     const state = await getLiveState();
-    await setLiveState({ live: state.live, kind: state.kind, room: state.room, startedAt: state.startedAt });
+    await setLiveState({ live: state.live, kind: state.kind, room: state.room, startedAt: state.startedAt, ...(state.classId ? { classId: state.classId } : {}) });
     return NextResponse.json({ ok: true, afterHours: null });
   }
 
@@ -146,6 +152,15 @@ export async function POST(request: Request) {
     const room = typeof body.room === "string" ? roomForSlug(body.room) : undefined;
     if (!room || room.hidden) {
       return NextResponse.json({ ok: false, reason: "unknown room — pick one of Love's rooms" }, { status: 400 });
+    }
+    /* block 980,0xx: a class page's Go live names its class. It must be a
+       real class of THIS room (never a free-form id riding the flag). */
+    let classId: string | undefined;
+    if (body.classId !== undefined) {
+      if (typeof body.classId !== "string" || !CLASS_ID_RE.test(body.classId) || !(await getClass(slugOfRoom(room), body.classId))) {
+        return NextResponse.json({ ok: false, reason: "unknown class for this room" }, { status: 400 });
+      }
+      classId = body.classId;
     }
     const word = body.message?.trim() || defaultOpeningWord(room);
     const post = await postToRoom(room.id, word);
@@ -160,8 +175,13 @@ export async function POST(request: Request) {
       kind: room.kind,
       room: slugOfRoom(room),
       startedAt: Math.floor(Date.now() / 1000),
+      ...(classId ? { classId } : {}),
     };
     await setLiveState(state);
+    /* the recording tie: a recording filed from this room while this
+       session runs is stamped with the class (recordings.ts). Opening the
+       room itself (no class) clears any old tie. Never blocks the door. */
+    await tieQuietly(() => (classId ? startClassTie(state.room, classId, Date.now()) : endClassTie(state.room, Date.now())));
     // the letter is an OPTION, default off — only an explicit true sends it
     let letters: { audience: number; queued: number } | { failed: string } | null = null;
     if (body.letter === true) {
@@ -187,8 +207,19 @@ export async function POST(request: Request) {
       goodbye = post.ok ? { ok: true } : { ok: false, reason: post.reason };
     }
     await setLiveState({ live: false });
+    await tieQuietly(() => endClassTie(state.room!, Date.now()));
     return NextResponse.json({ ok: true, closed: state.room, goodbye });
   }
 
   return NextResponse.json({ ok: false, reason: "unknown action — open, close, or after-hours" }, { status: 400 });
+}
+
+/** The recording tie is bookkeeping beside the live flag: a store hiccup
+ *  never turns a successful open/close into an error. */
+async function tieQuietly(f: () => Promise<unknown>): Promise<void> {
+  try {
+    await f();
+  } catch {
+    /* the class desk still lists the recording, ranked by time */
+  }
 }
