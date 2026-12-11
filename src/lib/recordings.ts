@@ -192,6 +192,29 @@ export interface RecordingEntry {
   recordedAt: string;
   receivedAt: string;
   sessionId: string;
+  /** block 980,0xx: the class this was recorded in (Love went live from
+   *  that class's page). Absent when the room was opened on its own. */
+  classId?: string;
+}
+
+/** The live session ↔ class tie for one room: set when Love goes live from
+ *  a class page, closed (`untilMs`) when she ends. */
+export interface ClassTie {
+  classId: string;
+  fromMs: number;
+  untilMs: number | null;
+}
+
+/** How early a recording may start before the Go live press and still
+ *  belong to the class (Love can press Record a beat before Go live). */
+export const TIE_LEAD_MS = 10 * 60_000;
+
+/** PURE: the class a recording that STARTED at `recordedAtMs` belongs to,
+ *  or null. Inside [fromMs - lead, untilMs] (an open tie runs to now). */
+export function classForRecording(tie: ClassTie | null, recordedAtMs: number, nowMs = Date.now()): string | null {
+  if (!tie || !Number.isFinite(recordedAtMs)) return null;
+  const until = tie.untilMs ?? nowMs;
+  return recordedAtMs >= tie.fromMs - TIE_LEAD_MS && recordedAtMs <= until ? tie.classId : null;
 }
 export interface LiveRecording {
   on: boolean;
@@ -200,6 +223,7 @@ export interface LiveRecording {
 
 const ROOM_KEY = (slug: string) => `recordings:room:${slug}`;
 const LIVE_KEY = (slug: string) => `recordings:live:${slug}`;
+const TIE_KEY = (slug: string) => `recordings:tie:${slug}`;
 const NONCE_KEY = (sig: string) => `recordings:nonce:${sig.slice(3, 35)}`;
 const MAX_PER_ROOM = 500;
 const fileStore = () => path.join(process.cwd(), "data", "recordings.json");
@@ -296,6 +320,8 @@ export async function fileRecording(p: IngestPayload, now = new Date()): Promise
     receivedAt: now.toISOString(),
     sessionId: p.sessionId,
   };
+  const tied = classForRecording(await getClassTie(slug).catch(() => null), Date.parse(p.recordedAt), now.getTime());
+  if (tied) entry.classId = tied;
   const next = [entry, ...list].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)).slice(0, MAX_PER_ROOM);
   await set(ROOM_KEY(slug), JSON.stringify(next));
   // a finished file means the recording in that room has ended
@@ -323,3 +349,32 @@ export async function setLive(slug: string, on: boolean, nowMs = Date.now()): Pr
 }
 
 export const ROOM_SLUG_RE = /^[a-z0-9-]{1,80}$/;
+
+/* ── the class tie (block 980,0xx) ────────────────────────────────────── */
+
+export async function getClassTie(slug: string): Promise<ClassTie | null> {
+  const raw = await get(TIE_KEY(slug));
+  if (!raw) return null;
+  try {
+    const d = JSON.parse(raw) as ClassTie;
+    return typeof d?.classId === "string" && typeof d.fromMs === "number" ? { classId: d.classId, fromMs: d.fromMs, untilMs: typeof d.untilMs === "number" ? d.untilMs : null } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Go live from a class page: recordings from now on belong to it. */
+export async function startClassTie(slug: string, classId: string, nowMs = Date.now()): Promise<ClassTie> {
+  const tie: ClassTie = { classId, fromMs: nowMs, untilMs: null };
+  await set(TIE_KEY(slug), JSON.stringify(tie));
+  return tie;
+}
+
+/** End (or Go live from the room itself): the open tie closes at `nowMs`.
+ *  A recording Jibri files AFTER this (it finishes uploading later) still
+ *  matches, because the match is on when the recording STARTED. */
+export async function endClassTie(slug: string, nowMs = Date.now()): Promise<void> {
+  const tie = await getClassTie(slug);
+  if (!tie || tie.untilMs !== null) return;
+  await set(TIE_KEY(slug), JSON.stringify({ ...tie, untilMs: nowMs }));
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import RoomVideoSlot from "./RoomVideoSlot";
 import RoomPresence, { type RosterResult } from "./RoomPresence";
 import StageChat from "./StageChat";
@@ -71,6 +71,7 @@ export default function StageView({
   slug, alias, title, kind, pin, live, jitsiDomain, liveRoom, door, doorPackage, roster, rail, vdoHost, studioRoom, roomKey, onCameraMxids, stageMxids, cameraDoor,
   fullScene, fullSceneShowTitle, fullSceneStartsAt, fullSceneAfterHoursLine, afterHours, signedIn, viewerTier, chatHidden,
   displayName, callView, recordingOn, memberShare, directCallUrl, nextEvent, readingOnStage, liveElsewhere, onHostChanged,
+  classId, classTitle, idleStage,
 }: {
   slug: string;
   alias: string;
@@ -152,6 +153,12 @@ export default function StageView({
   liveElsewhere?: string | null;
   /** the host card's optimistic update, lifted to ClassroomView */
   onHostChanged?: (next: { live?: boolean; memberShare?: boolean }) => void;
+  /** block 980,0xx: the stage sits on a class page (Host card opens FOR it) */
+  classId?: string;
+  classTitle?: string;
+  /** block 980,0xx: what the stage shows while the room is NOT live, in
+   *  place of the dark slot (the class's replay once it is up) */
+  idleStage?: ReactNode;
 }) {
   const gated = !!door && door !== "open";
   const [items, setItems] = useState<MaterialItem[] | null>(null);
@@ -365,6 +372,8 @@ export default function StageView({
           directCallUrl={directCallUrl ?? null}
           onChanged={(next) => onHostChanged?.(next)}
           record={recordingOn && liveRoom ? <RecordControl slug={slug} liveRoom={liveRoom} /> : null}
+          classId={classId}
+          classTitle={classTitle}
         />
       )}
       <div className={`cl-grid-stage${chatOff ? " cl-grid-stage--no-chat" : ""}`}>
@@ -404,6 +413,13 @@ export default function StageView({
                 onEnded={storyEnded}
                 onFailed={storyFailed}
               />
+            </div>
+          ) : idleStage && !live ? (
+            /* block 980,0xx: a class page after the class — the replay
+               holds the stage until the room goes live again */
+            <div className="card cl-video-slot">
+              <h3 className="cl-video-title">{classTitle || title}</h3>
+              {idleStage}
             </div>
           ) : (
             <RoomVideoSlot live={live} roomTitle={title} stageWord={stageIsThePlayground(slug) ? "The Playground" : undefined} jitsiDomain={jitsiDomain} liveRoom={liveRoom} door={door} doorPackage={doorPackage} rail={rail} vdoHost={vdoHost} studioRoom={studioRoom} roomKey={roomKey} roster={roster} onCameraMxids={onCameraMxids} stageMxids={stageMxids} cameraDoor={cameraDoor} fullScene={fullScene} fullSceneShowTitle={fullSceneShowTitle} fullSceneStartsAt={fullSceneStartsAt} fullSceneAfterHoursLine={fullSceneAfterHoursLine} displayName={displayName} callView={callView} allowShare={!!memberShare} nextEvent={readingOnStage ? null : (nextEvent ?? null)} />

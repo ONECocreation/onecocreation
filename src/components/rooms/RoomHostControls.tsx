@@ -27,8 +27,12 @@ import { useState, type ReactNode } from "react";
  */
 export type HostAction = "open" | "close";
 
-export function hostLiveBody(action: HostAction, slug: string): { action: HostAction; room?: string } {
-  return action === "open" ? { action, room: slug } : { action };
+/** Block 980,0xx: on a CLASS page the open names the class too, so the
+ *  live session and any recording made in it belong to that class. The
+ *  room and the class page light from the SAME flag either way. */
+export function hostLiveBody(action: HostAction, slug: string, classId?: string): { action: HostAction; room?: string; classId?: string } {
+  if (action !== "open") return { action };
+  return classId ? { action, room: slug, classId } : { action, room: slug };
 }
 
 export function memberSharePatch(slug: string, on: boolean): { rooms: Record<string, { memberShare: "on" | "off" }> } {
@@ -44,6 +48,8 @@ export default function RoomHostControls({
   directCallUrl,
   onChanged,
   record,
+  classTitle,
+  classId,
 }: {
   slug: string;
   roomTitle: string;
@@ -60,6 +66,10 @@ export default function RoomHostControls({
   /** block 979,318: Love's Record / Stop (RoomRecording's RecordControl),
    *  present only while the recordings flag is on; shown while live. */
   record?: ReactNode;
+  /** block 980,0xx: the card sits on a class page — Go live opens the room
+   *  FOR this class (hostLiveBody) */
+  classId?: string;
+  classTitle?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -71,7 +81,7 @@ export default function RoomHostControls({
       const r = await fetch("/api/admin/live", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(hostLiveBody(action, slug)),
+        body: JSON.stringify(hostLiveBody(action, slug, classId)),
       });
       const d = await r.json().catch(() => null);
       if (d?.ok) {
@@ -112,6 +122,9 @@ export default function RoomHostControls({
     <div className="cl-host" role="region" aria-label="Host controls">
       <p className="cl-host__eyebrow">Host · only you see this</p>
       {live && <p className="cl-host__live">● Live in {roomTitle}</p>}
+      {classId && !live && classTitle && (
+        <p className="cl-host__note">Going live here opens {roomTitle} for {classTitle}. A recording made now is saved with this class.</p>
+      )}
       {/* round 2 (pac's marks on #216, 2026-12-08): the class buttons sit in
           ONE deliberate row — End and Record share it in two equal columns
           on every width, Record's one-line hint spans under both — instead

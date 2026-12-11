@@ -26,7 +26,7 @@
    scope — the shimmer keyframes/rule live in house.css, untouched). ── */
 .kit-btn{
   display:inline-block;
-  white-space:nowrap; /* R-071, unconditional */
+  white-space:nowrap; /* R-071 — see THE FIT RULE just below for the one exception */
   cursor:pointer;
   border:0;
   font-family:inherit;
@@ -36,6 +36,14 @@
 }
 .kit-btn:focus-visible{outline:2px solid var(--info);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.kit-btn{transition:none}}
+/* THE FIT RULE (block 980,0xx, pac's screenshot of a class page: "GO TO DAILY TUNE-UP & CHECK-INS"
+   spilled past the pink button's right edge, letters clipped). The cause was shared: a nowrap label
+   inside a width-capped button (.kitx-actions caps at 320px; a phone card is narrower still) has
+   nowhere to go but out. Now a main/second button keeps its label on ONE line whenever the line
+   fits (min-width:fit-content = the whole label, so the stack law still holds: a row stacks its
+   buttons before any label breaks), and ONLY a label wider than its whole row wraps, balanced,
+   INSIDE the button. max-width:100% keeps the button itself inside its box. The declarations ride
+   in .kit-btn-main and .kit-btn-second below, each closing with this same FIT line. */
 
 /* main — the .btn/.btn-rose fill law, calm (no shimmer) */
 .kit-btn-main{
@@ -47,6 +55,8 @@
   /* T-121 gate fix's own proof, reused verbatim (house.css:125 comment):
      9.65:1 / 4.99:1 across the two gradient stops, both themes (the
      gradient is theme-independent, like the ink) */
+  /* THE FIT RULE (above) */
+  white-space:normal;text-wrap:balance;overflow-wrap:break-word;min-width:fit-content;max-width:100%;box-sizing:border-box;
 }
 .kit-btn-main:hover{transform:translateY(-3px)}
 /* TASK-614: the ON/OFF switch buttons (PartSwitchCard) wear the Housewarming switch card's own
@@ -69,6 +79,8 @@
   font-weight:700;letter-spacing:2px;font-size:1.5rem;line-height:1.25;
   text-transform:uppercase;text-align:center;
   background:var(--ghost-bg);color:var(--ghost-ink);box-shadow:inset 0 0 0 1.5px var(--edge);
+  /* THE FIT RULE (above) */
+  white-space:normal;text-wrap:balance;overflow-wrap:break-word;min-width:fit-content;max-width:100%;box-sizing:border-box;
 }
 .kit-btn-second:hover{transform:translateY(-3px)}
 
@@ -703,7 +715,11 @@
 .kitx-class-when{display:block;margin-top:2px}
 .kitx-class-icons{display:flex;gap:6px;margin-top:4px;font-size:.95rem}
 .kitx-class-page{max-width:1080px}
-.kitx-class-page .card{margin:0 0 18px;max-width:none;width:100%}
+/* block 980,0xx: the class page is the room's own stage now — the card law reaches the door card and the
+   class box only, never the stage's own cards (video slot, Host card) */
+.kitx-class-page>.card,.kitx-class-panel .card{margin:0 0 18px;max-width:none;width:100%}
+.kitx-class-panel{margin-top:22px}
+.kitx-class-about .kit-card-body{text-align:center}
 .kitx-class-files .kit-card-body,.kitx-class-notes-card .kit-card-body{text-align:left}
 .kitx-class-series .kitx-thumbs-mini{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
 @media (max-width:640px){.kitx-class-series .kitx-thumbs-mini{grid-template-columns:repeat(2,minmax(0,1fr))}}

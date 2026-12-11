@@ -182,6 +182,13 @@ interface Props {
   memberShare?: boolean;
   /** Heart Field phase 1: the host's own direct link to the call */
   directCallUrl?: string | null;
+  /** block 980,0xx (lane oc-class-page-template): THE CLASS PAGE. Set, the
+   *  room template draws one class: the Stage only (no tab bar — the room
+   *  page keeps the Lesson Path and the Circle), the Host card opens the
+   *  room FOR this class, `stageEvent` is the class itself before it
+   *  starts, `idleStage` its replay after, and `classPanel` (the class's
+   *  own box: about, files and links, Love's notes) sits under the stage. */
+  classMode?: { id: string; title: string; stageEvent: StageEvent | null; idleStage?: ReactNode; classPanel?: ReactNode };
 }
 
 /** TASK-387 (review fold, Build 6) -- the ONE decision the poll's added
@@ -207,8 +214,10 @@ export function nextChatHidden(
   return config.rooms?.[slug]?.chat === "hidden";
 }
 
-export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDomain, liveRoom, door, doorPackage, roster, rail, vdoHost, studioRoom, roomKey, onCameraMxids, stageMxids, fullScene, fullSceneShowTitle, fullSceneStartsAt, fullSceneAfterHoursLine, signedIn, viewerTier, chatHidden: chatHiddenProp, displayName, callView, recordingOn, memberShare: memberShareProp, directCallUrl, lessonPathClasses, reading, cameraDoor }: Props) {
-  const [vantage] = useRoomVantage();
+export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDomain, liveRoom, door, doorPackage, roster, rail, vdoHost, studioRoom, roomKey, onCameraMxids, stageMxids, fullScene, fullSceneShowTitle, fullSceneStartsAt, fullSceneAfterHoursLine, signedIn, viewerTier, chatHidden: chatHiddenProp, displayName, callView, recordingOn, memberShare: memberShareProp, directCallUrl, lessonPathClasses, classMode, reading, cameraDoor }: Props) {
+  const [pickedVantage] = useRoomVantage();
+  /* a class page is the Stage, whatever tab the member last left the room on */
+  const vantage = classMode ? "stage" : pickedVantage;
   const [feed, setFeed] = useState<RoomsFeed | null>(null);
   const [live, setLive] = useState<LiveFeed | null>(null);
   /* TASK-387: starts from the server's own first-paint prop (Named
@@ -298,7 +307,7 @@ export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDoma
 
   return (
     <div>
-      <div className="cls-bar">
+      {!classMode && <div className="cls-bar">
         {/* TASK-465 (block 968,561): the Playground room's own Stage tab
             reads "The Playground" — every other room keeps "Stage".
             Love's marks (block 979,231): the Heart Field's own Stage tab
@@ -307,7 +316,7 @@ export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDoma
             "Playground" (no "The") so the three tabs fit one row on a
             390 phone; sentences elsewhere keep "The Playground". */}
         <VantageSwitcher stageLabel={stageIsThePlayground(slug) ? "Playground" : undefined} />
-      </div>
+      </div>}
 
       {/* TASK-382: the next-reading notice — vantage-independent (shows
           above whichever of Stage/Lesson Path/Circle is picked), gated OUT
@@ -322,8 +331,9 @@ export default function ClassroomView({ slug, alias, title, kind, pin, jitsiDoma
 
       {/* TASK-184: exactly three vantages, in the ruling's order */}
       {vantage === "stage" && (
-        <StageView slug={slug} alias={alias} title={title} kind={kind} pin={pin} live={thisRoomLive} jitsiDomain={jitsiDomain} liveRoom={liveRoom} door={door} doorPackage={doorPackage} roster={roster} rail={rail} vdoHost={vdoHost} studioRoom={studioRoom} roomKey={roomKey} onCameraMxids={onCameraMxids} stageMxids={stageMxids} cameraDoor={cameraDoor} fullScene={activeFullScene} fullSceneShowTitle={fullSceneShowTitle} fullSceneStartsAt={fullSceneStartsAt} fullSceneAfterHoursLine={fullSceneAfterHoursLine} afterHours={live?.afterHours ?? null} signedIn={signedIn} viewerTier={viewerTier} chatHidden={chatHidden} displayName={displayName} callView={callView} recordingOn={recordingOn} memberShare={memberShare} directCallUrl={directCallUrl ?? null} nextEvent={stageEventFrom(reading)} readingOnStage={readingOnStage} liveElsewhere={liveElsewhere ?? null} onHostChanged={(next) => { if (next.live !== undefined) setLiveOverride(next.live); if (next.memberShare !== undefined) setMemberShare(next.memberShare); }} />
+        <StageView slug={slug} alias={alias} title={title} kind={kind} pin={pin} live={thisRoomLive} jitsiDomain={jitsiDomain} liveRoom={liveRoom} door={door} doorPackage={doorPackage} roster={roster} rail={rail} vdoHost={vdoHost} studioRoom={studioRoom} roomKey={roomKey} onCameraMxids={onCameraMxids} stageMxids={stageMxids} cameraDoor={cameraDoor} fullScene={activeFullScene} fullSceneShowTitle={fullSceneShowTitle} fullSceneStartsAt={fullSceneStartsAt} fullSceneAfterHoursLine={fullSceneAfterHoursLine} afterHours={live?.afterHours ?? null} signedIn={signedIn} viewerTier={viewerTier} chatHidden={chatHidden} displayName={displayName} callView={callView} recordingOn={recordingOn} memberShare={memberShare} directCallUrl={directCallUrl ?? null} nextEvent={classMode ? classMode.stageEvent : stageEventFrom(reading)} readingOnStage={readingOnStage} liveElsewhere={liveElsewhere ?? null} onHostChanged={(next) => { if (next.live !== undefined) setLiveOverride(next.live); if (next.memberShare !== undefined) setMemberShare(next.memberShare); }} classId={classMode?.id} classTitle={classMode?.title} idleStage={classMode?.idleStage} />
       )}
+      {classMode?.classPanel}
       {vantage === "lesson" && lessonPathClasses}
       {vantage === "lesson" && <LessonPathView slug={slug} alias={alias} title={title} kind={kind} door={door} doorPackage={doorPackage} chatHidden={chatHidden} />}
       {vantage === "circle" && <CircleView feed={feed} live={live} activeSlug={slug} slug={slug} title={title} door={door} doorPackage={doorPackage} />}
