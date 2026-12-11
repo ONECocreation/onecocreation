@@ -1277,6 +1277,26 @@
      never covers a page control */
   html.lrd-strip-on body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 }
+/* THE ROOM CALL (lane oc-call-pip): the room stage's own call rides the
+   dock as .lrd-call. On the stage it IS the stage (no bar, no card of its
+   own: Jitsi's toolbar is the control surface, as before); in the corner a
+   real picture with words for its controls (Back to the stage, Shrink,
+   Undock, Hang up). On a phone the corner is a small picture above the
+   bottom edge, clear of the menu at the top, never the full-width strip;
+   Undock (drag) is a desktop thing. */
+.lrd-call.lrd-stage{background:none;border:0;box-shadow:none;border-radius:14px}
+.lrd-call.lrd-stage .lrd-bar{display:none}
+.lrd-call.lrd-dock,.lrd-call.lrd-float{width:min(440px,calc(100vw - 24px));height:min(360px,calc(100dvh - 120px))}
+.lrd-back-btn{width:100%;background:none;border:0;border-top:1px solid var(--pop-edge);cursor:pointer}
+@media (max-width:640px){
+  .lrd-call.lrd-dock{left:auto;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:min(70vw,280px);height:min(300px,44dvh)}
+  .lrd-call.lrd-dock .lrd-strip{display:none}
+  .lrd-call.lrd-dock .lrd-bar{display:flex}
+  .lrd-call.lrd-dock .lrd-body,.lrd-call.lrd-dock .lrd-back{display:block}
+  .lrd-call.lrd-dock .lrd-title{font-size:.7rem;letter-spacing:.08em}
+  .lrd-call .lrd-ctl{min-width:0}
+  .lrd-call .lrd-ctl-drag{display:none}
+}
 
 /* ── PAGE HERO (TASK-645, block 975,980) ───────────────────────────
    The house top as one part (src/components/kit/PageHero.tsx). The
