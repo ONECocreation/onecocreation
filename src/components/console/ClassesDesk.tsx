@@ -16,6 +16,7 @@ import {
   monthLabel,
   normaliseClassVideo,
   normaliseLink,
+  recordingShelf,
   recordingsForClass,
   stepMonth,
   ymdIn,
@@ -23,6 +24,7 @@ import {
   DEFAULT_CLASS_TZ,
   type ClassAttachment,
   type ClassRecord,
+  type ShelfRecording,
   type SiteRecordingChoice,
 } from "@/lib/class-archive-model";
 
@@ -125,6 +127,13 @@ function recordingWords(r: SiteRecordingChoice, tz: string): string {
   return r.duration ? `${when} · ${Math.max(1, Math.round(r.duration / 60))} min` : when;
 }
 
+/** "18:02": the clock time `ms` shows in `tz`, for a class form's time box. */
+function hmIn(ms: number, tz: string): string {
+  const at: Record<string, string> = {};
+  for (const p of new Intl.DateTimeFormat("en-US", { timeZone: tz, hour12: false, hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ms))) at[p.type] = p.value;
+  return `${String(Number(at.hour) % 24).padStart(2, "0")}:${at.minute}`;
+}
+
 function safeName(name: string): string {
   const ext = (name.match(/\.[a-z0-9]{1,8}$/i)?.[0] ?? "").toLowerCase();
   const base = name.toLowerCase().replace(/\.[a-z0-9]{1,8}$/i, "").replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
@@ -154,6 +163,7 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
   const [view, setView] = useState<"calendar" | "list">("calendar");
   const [monthShift, setMonthShift] = useState(0);
   const [recordings, setRecordings] = useState<SiteRecordingChoice[]>([]);
+  const [recordingsOn, setRecordingsOn] = useState(false);
 
   const load = useCallback((pick?: string) => {
     if (!room) return;
@@ -167,6 +177,7 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
         }
         setClasses(d.classes);
         setRecordings(Array.isArray(d.recordings) ? d.recordings : []);
+        setRecordingsOn(!!d.recordingsOn);
         setBlobDirect(!!d.blobDirect);
         setNow(d.now ?? 0);
         if (pick) {
@@ -281,6 +292,7 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
             setRoom(e.target.value);
             setDraft(null);
             setClasses(null);
+            setRecordings([]);
             setNote(null);
           }}
         >
@@ -507,7 +519,111 @@ export default function ClassesDesk({ rooms }: { rooms: RoomChoice[] }) {
         </ul>
       )}
 
+      {recordingsOn && classes !== null && (
+        <RecordingShelf
+          key={room}
+          room={room}
+          roomTitle={roomTitle}
+          rows={recordingShelf(recordings, classes)}
+          onOpen={(id) => {
+            const c = classes.find((x) => x.id === id);
+            if (c) { setDraft(draftFrom(c)); setNote(null); }
+          }}
+          onPutOn={(r) => {
+            const c = r.fromClass ? classes.find((x) => x.id === r.fromClass!.id) : null;
+            if (c) {
+              setDraft({ ...draftFrom(c), recording: r.file, video: "" });
+            } else {
+              const at = Date.parse(r.recordedAt);
+              const blank = blankDraft();
+              setDraft({ ...blank, date: Number.isFinite(at) ? ymdIn(at, blank.tz) : "", time: Number.isFinite(at) ? hmIn(at, blank.tz) : blank.time, recording: r.file });
+            }
+            setNote({ ok: true, text: "The recording is picked. Press Save to put it on the class page." });
+          }}
+        />
+      )}
+
     </div>
+  );
+}
+
+/**
+ * RECORDINGS — every finished site recording in the room (block 980,3xx).
+ * Love asked where her recordings are: until now one could only be reached
+ * through a class's "Or attach a site recording" picker, with no way to
+ * watch it first. Here each one has Watch (a private link made for her on
+ * the press, /api/admin/classes/recording; nothing reaches members) and one
+ * step to put it on its class. Putting it on a class only fills the form
+ * above: nothing is on the class page until she presses Save.
+ */
+function RecordingShelf({
+  room,
+  roomTitle,
+  rows,
+  onOpen,
+  onPutOn,
+}: {
+  room: string;
+  roomTitle: string;
+  rows: ShelfRecording[];
+  onOpen: (classId: string) => void;
+  onPutOn: (r: ShelfRecording) => void;
+}) {
+  const [watching, setWatching] = useState<{ file: string; url: string } | null>(null);
+  const [busy, setBusy] = useState("");
+  const [problem, setProblem] = useState<{ file: string; text: string } | null>(null);
+
+  async function watch(file: string) {
+    if (watching?.file === file) { setWatching(null); return; }
+    setBusy(file);
+    setProblem(null);
+    const res = await fetch(`/api/admin/classes/recording?room=${encodeURIComponent(room)}&file=${encodeURIComponent(file)}`, { cache: "no-store" }).catch(() => null);
+    const d = (await res?.json().catch(() => null)) as { ok?: boolean; url?: string; reason?: string } | null;
+    setBusy("");
+    if (d?.ok && d.url) setWatching({ file, url: d.url });
+    else setProblem({ file, text: d?.reason ?? "The recording could not be opened just now. Try again." });
+  }
+
+  return (
+    <section className="kitx-desk-shelf" aria-labelledby="studio-recordings">
+      <h3 className="kit-h2" id="studio-recordings">Recordings in {roomTitle}</h3>
+      {rows.length === 0 ? (
+        <p className="kit-note">
+          No recordings in {roomTitle} yet. After you press Stop on a recording, it shows up here once it has finished saving. That can take a few minutes.
+        </p>
+      ) : (
+        <>
+          <p className="kit-note">Watch is private to you. Members only see a recording once it is on a class and you have saved that class.</p>
+          <ul className="kitx-desk-list">
+            {rows.map((r) => (
+              <li key={r.file} className="kitx-desk-rec">
+                <div className="kitx-desk-rec-row">
+                  <span className="kitx-desk-item-title">{recordingWords(r, DEFAULT_CLASS_TZ)}</span>
+                  <span className="kitx-desk-tags">
+                    {r.onClass ? <Chip tone="green">on {r.onClass.title}</Chip> : <Chip tone="rose">not on a class yet</Chip>}
+                    {!r.onClass && r.fromClass ? <Chip tone="lavender">recorded from {r.fromClass.title}</Chip> : null}
+                  </span>
+                  <span className="kitx-desk-rec-acts">
+                    <Button sm onClick={() => watch(r.file)} disabled={busy === r.file} aria-expanded={watching?.file === r.file}>
+                      {watching?.file === r.file ? "Close" : busy === r.file ? "Opening…" : "Watch"}
+                    </Button>
+                    {r.onClass ? (
+                      <Button sm variant="second" onClick={() => onOpen(r.onClass!.id)}>Open class</Button>
+                    ) : (
+                      <Button sm onClick={() => onPutOn(r)}>{r.fromClass ? `Put on ${r.fromClass.title}` : "New class for it"}</Button>
+                    )}
+                  </span>
+                </div>
+                {problem?.file === r.file && <p className="kit-field-error">{problem.text}</p>}
+                {watching?.file === r.file && (
+                  <video className="kitx-desk-rec-video" controls playsInline preload="metadata" src={watching.url} aria-label={`Recording from ${recordingWords(r, DEFAULT_CLASS_TZ)}`} />
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 

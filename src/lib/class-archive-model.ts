@@ -69,6 +69,32 @@ export function recordingsForClass<R extends SiteRecordingChoice>(
     .sort((a, b) => Number(b.tied) - Number(a.tied) || Number(b.during) - Number(a.during) || at(b) - at(a));
 }
 
+/** One row of the desk's Recordings shelf (block 980,3xx, Love: "there
+ *  should be 2 recordings there, how can I view them?"): every finished
+ *  recording in the room, newest first, each with
+ *   - `onClass`: the class whose page plays it now (members can see it), and
+ *   - `fromClass`: the class Love went live from when it was made.
+ *  A recording on no class is watchable by Love alone, from the shelf. */
+export interface ShelfRecording extends SiteRecordingChoice {
+  onClass: { id: string; title: string } | null;
+  fromClass: { id: string; title: string } | null;
+}
+
+export function recordingShelf(
+  list: SiteRecordingChoice[],
+  classes: { id: string; title: string; video?: ClassVideo }[],
+): ShelfRecording[] {
+  const at = (r: SiteRecordingChoice) => Date.parse(r.recordedAt) || 0;
+  const pick = (c: { id: string; title: string } | undefined) => (c ? { id: c.id, title: c.title } : null);
+  return [...list]
+    .sort((a, b) => at(b) - at(a))
+    .map((r) => ({
+      ...r,
+      onClass: pick(classes.find((c) => c.video?.kind === "file" && c.video.recording === r.file)),
+      fromClass: pick(r.classId ? classes.find((c) => c.id === r.classId) : undefined),
+    }));
+}
+
 /** What a file is, for the little icon beside it (🎵 📄 🎥 📎). */
 export type AttachmentFileKind = "audio" | "video" | "pdf" | "file";
 
