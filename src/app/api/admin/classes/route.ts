@@ -70,7 +70,7 @@ export async function GET(request: Request) {
     letterBlocker: sendBlocker(c, now),
   }));
   const recordings = await roomRecordings(slug);
-  return NextResponse.json({ ok: true, room: slug, rooms, classes, recordings, blobDirect: blobStoreEnabled(), now });
+  return NextResponse.json({ ok: true, room: slug, rooms, classes, recordings, recordingsOn: recordingsEnabled(), blobDirect: blobStoreEnabled(), now });
 }
 
 export async function POST(request: Request) {

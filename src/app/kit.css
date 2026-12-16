@@ -746,6 +746,12 @@
 .kitx-desk-preview>.kitx-thumb-pic{width:200px;flex:0 0 auto}
 .kitx-desk-preview>.kit-note{flex:1 1 200px;margin:0}
 .kitx-desk-files{display:flex;flex-direction:column;gap:10px}
+.kitx-desk-shelf{display:flex;flex-direction:column;gap:10px}
+.kitx-desk-shelf>.kit-h2,.kitx-desk-shelf>.kit-note{margin:0}
+.kitx-desk-rec{display:flex;flex-direction:column;gap:10px;padding:10px 14px;border-radius:12px;border:1px solid var(--glass-edge);background:var(--glass)}
+.kitx-desk-rec-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.kitx-desk-rec-acts{display:inline-flex;flex-wrap:wrap;gap:8px}
+.kitx-desk-rec-video{width:100%;max-height:70vh;border-radius:12px}
 .kitx-desk-letter{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;border:1px dashed var(--info)}
 .kitx-desk-letter-frame{width:100%;min-height:560px;border:1px solid var(--glass-edge);border-radius:12px;background:var(--field-bg)}
 .kitx-desk-confirm{display:flex;align-items:center;gap:8px;font-size:.88rem;color:var(--ink-body)}
