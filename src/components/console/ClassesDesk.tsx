@@ -17,6 +17,7 @@ import {
   normaliseClassVideo,
   normaliseLink,
   recordingShelf,
+  shelfRowWords,
   recordingsForClass,
   stepMonth,
   ymdIn,
@@ -594,32 +595,36 @@ function RecordingShelf({
       ) : (
         <>
           <p className="kit-note">Watch is private to you. Members only see a recording once it is on a class and you have saved that class.</p>
-          <ul className="kitx-desk-list">
-            {rows.map((r) => (
-              <li key={r.file} className="kitx-desk-rec">
-                <div className="kitx-desk-rec-row">
-                  <span className="kitx-desk-item-title">{recordingWords(r, DEFAULT_CLASS_TZ)}</span>
-                  <span className="kitx-desk-tags">
-                    {r.onClass ? <Chip tone="green">on {r.onClass.title}</Chip> : <Chip tone="rose">not on a class yet</Chip>}
-                    {!r.onClass && r.fromClass ? <Chip tone="lavender">recorded from {r.fromClass.title}</Chip> : null}
-                  </span>
+          <ul className="kitx-desk-recs">
+            {rows.map((r) => {
+              const w = shelfRowWords(r);
+              const open = watching?.file === r.file;
+              return (
+                <li key={r.file} className="kitx-desk-rec">
+                  <div className="kitx-desk-rec-words">
+                    <span className="kitx-desk-rec-when">
+                      <span className="kitx-desk-item-title">{recordingWords(r, DEFAULT_CLASS_TZ)}</span>
+                      <Chip tone={w.state === "on" ? "green" : "rose"}>{w.chip}</Chip>
+                    </span>
+                    {w.classLine && <span className="kitx-desk-rec-class">{w.classLine}</span>}
+                  </div>
                   <span className="kitx-desk-rec-acts">
-                    <Button sm onClick={() => watch(r.file)} disabled={busy === r.file} aria-expanded={watching?.file === r.file}>
-                      {watching?.file === r.file ? "Close" : busy === r.file ? "Opening…" : "Watch"}
+                    <Button sm onClick={() => watch(r.file)} disabled={busy === r.file} aria-expanded={open}>
+                      {open ? "Close" : busy === r.file ? "Opening…" : "Watch"}
                     </Button>
-                    {r.onClass ? (
-                      <Button sm variant="second" onClick={() => onOpen(r.onClass!.id)}>Open class</Button>
+                    {w.action === "open" ? (
+                      <Button sm variant="second" title={w.actionHint} onClick={() => onOpen(r.onClass!.id)}>{w.actionWords}</Button>
                     ) : (
-                      <Button sm onClick={() => onPutOn(r)}>{r.fromClass ? `Put on ${r.fromClass.title}` : "New class for it"}</Button>
+                      <Button sm title={w.actionHint} onClick={() => onPutOn(r)}>{w.actionWords}</Button>
                     )}
                   </span>
-                </div>
-                {problem?.file === r.file && <p className="kit-field-error">{problem.text}</p>}
-                {watching?.file === r.file && (
-                  <video className="kitx-desk-rec-video" controls playsInline preload="metadata" src={watching.url} aria-label={`Recording from ${recordingWords(r, DEFAULT_CLASS_TZ)}`} />
-                )}
-              </li>
-            ))}
+                  {problem?.file === r.file && <p className="kit-field-error">{problem.text}</p>}
+                  {open && (
+                    <video className="kitx-desk-rec-video" controls playsInline preload="metadata" src={watching.url} aria-label={`Recording from ${recordingWords(r, DEFAULT_CLASS_TZ)}`} />
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </>
       )}

@@ -748,10 +748,24 @@
 .kitx-desk-files{display:flex;flex-direction:column;gap:10px}
 .kitx-desk-shelf{display:flex;flex-direction:column;gap:10px}
 .kitx-desk-shelf>.kit-h2,.kitx-desk-shelf>.kit-note{margin:0}
-.kitx-desk-rec{display:flex;flex-direction:column;gap:10px;padding:10px 14px;border-radius:12px;border:1px solid var(--glass-edge);background:var(--glass)}
-.kitx-desk-rec-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.kitx-desk-rec-acts{display:inline-flex;flex-wrap:wrap;gap:8px}
+/* block 980,451 (pac's mark on the first shelf: the Watch and Put on buttons dropped to the next line).
+   A recording is ONE row: the words left (when, the state chip, the class named on its own line, which
+   wraps), the two actions right, one width each, centred on the words. The LIST is the grid and each row
+   borrows its two columns (subgrid), so every Watch sits under the one above it; a browser without
+   subgrid still gets two columns per row. On a narrow desk (an iPad held upright, where the side menu
+   leaves about 550 px) the two actions stack in their column so the date keeps its one line; at phone
+   width they go under the words, half and half. */
+.kitx-desk-recs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:8px}
+.kitx-desk-rec{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 16px;padding:10px 14px;border-radius:12px;border:1px solid var(--glass-edge);background:var(--glass)}
+@supports (grid-template-columns:subgrid){.kitx-desk-rec{grid-template-columns:subgrid}}
+.kitx-desk-rec-words{display:flex;flex-direction:column;gap:4px;min-width:0}
+.kitx-desk-rec-when{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.kitx-desk-rec-class{font-size:.88rem;color:var(--ink-body);overflow-wrap:anywhere}
+.kitx-desk-rec-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kitx-desk-rec>.kit-field-error,.kitx-desk-rec-video{grid-column:1/-1}
 .kitx-desk-rec-video{width:100%;max-height:70vh;border-radius:12px}
+@media (max-width:1000px){.kitx-desk-rec-acts{grid-template-columns:1fr}}
+@media (max-width:640px){.kitx-desk-recs,.kitx-desk-rec{grid-template-columns:minmax(0,1fr)}.kitx-desk-rec-acts{grid-template-columns:1fr 1fr}}
 .kitx-desk-letter{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;border:1px dashed var(--info)}
 .kitx-desk-letter-frame{width:100%;min-height:560px;border:1px solid var(--glass-edge);border-radius:12px;background:var(--field-bg)}
 .kitx-desk-confirm{display:flex;align-items:center;gap:8px;font-size:.88rem;color:var(--ink-body)}
