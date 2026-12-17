@@ -784,7 +784,7 @@
 .kitx-desk-cal-nav:hover{border-color:var(--info)}
 /* a real table at every width: house.css turns .mgmt-body tables into scrolling blocks under 700px, which drops the fixed seven columns */
 .kitx-desk-cal .kitx-desk-cal-grid{display:table;width:100%;max-width:none;overflow:visible;table-layout:fixed;border-collapse:separate;border-spacing:4px}
-.kitx-desk-cal-grid th{padding:2px 0;font-size:.64rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.kitx-desk-cal-grid th{padding:2px 0;font-size:.75rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .kitx-desk-cal-grid abbr{text-decoration:none}
 .kitx-desk-cal-day{height:96px;vertical-align:top;padding:4px;border-radius:10px;border:1px solid var(--glass-edge);background:var(--panel)}
 .kitx-desk-cal-day--out{opacity:.4}
@@ -1357,6 +1357,10 @@
   .mgmt-ground .kit-tgl{height:44px}
   .mgmt-ground .kit-tgl-knob{top:8px}
   .mgmt-ground .btn-quiet,.mgmt-ground .kit-btn-quiet{min-height:44px;height:44px}
+  /* block 980,498: what main added after this lane was cut. The people table's sort headers unset the
+     button rule above (all:unset), and Home's schedule row is a link, not a button. */
+  .mgmt-ground .kitx-people-table th>button.kitx-people-sort{min-height:44px}
+  .mgmt-ground .desk-schedule__row{min-height:44px;padding-block:10px}
 }
 
 /* the shell wears .kit-bset (A7), so the set's display rule must not wake the phone-only Rooms button on a desk */
@@ -1400,7 +1404,7 @@
 .kitx-people-summary{cursor:pointer;font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--info);padding:4px 0}
 .kitx-people-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px;padding:10px 0 4px}
 .kitx-people-f{display:flex;flex-direction:column;gap:4px;min-width:0}
-.kitx-people-f > span:first-child{font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-left:2px}
+.kitx-people-f > span:first-child{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-left:2px}
 .kitx-people-wide{grid-column:1 / -1}
 .kitx-people-pair{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .kitx-people-grid .kitx-people-field{border:1px solid color-mix(in srgb,var(--info) 45%,transparent);border-radius:10px;padding:7px 10px;background:var(--field-bg);font-size:.85rem;color:var(--field-ink);min-width:0;max-width:100%}
@@ -1410,7 +1414,7 @@
 .kitx-people-count{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 4px 2px;font-size:.75rem;color:var(--muted);min-height:32px}
 .kitx-people-table{border-collapse:separate;border-spacing:0 6px;font-size:.82rem}
 .kitx-people-table th{text-align:left;padding:0 10px;white-space:nowrap}
-.kitx-people-table th>button.kitx-people-sort{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:4px 0;white-space:nowrap}
+.kitx-people-table th>button.kitx-people-sort{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:4px 0;white-space:nowrap}
 .kitx-people-table th>button.kitx-people-sort:hover,.kitx-people-table th>button.kitx-people-sort-on{color:var(--ink-strong)}
 .kitx-people-table th>button.kitx-people-sort:focus-visible{outline:2px solid var(--info);outline-offset:2px;border-radius:4px}
 .kitx-people-arrow{display:inline-block;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent}
