@@ -56,7 +56,10 @@ export default function EmailMemberPanel() {
         <h2 style={{ fontFamily: "var(--font-h2)", fontWeight: 400, fontSize: "1.2rem", margin: 0 }}>
           {displayName ? `Welcome, ${displayName}` : "Welcome, beautiful soul"}
         </h2>
-        <ConstellationCard refreshKey={profileVersion} />
+        {/* a name lit IN PLACE on the card (block 979,3xx) flows back here,
+            so the greeting and the field below follow without a reload */}
+        <ConstellationCard refreshKey={profileVersion}
+          onProfileSaved={(p) => { if (p.displayName) setDisplayName(p.displayName); }} />
         <p style={{ color: "var(--muted)", fontSize: ".88rem", margin: "6px 0 14px" }}>
           Signed in with {email || "your email"} · What would you like to be called? — this is
           the name your constellation shows.

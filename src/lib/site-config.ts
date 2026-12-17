@@ -1,3 +1,4 @@
+import { caseFlag } from "./nav-case.ts";
 import { promises as fs, readFileSync } from "fs";
 import { ROOMS } from "./matrix-rooms.ts";
 import { roomPath } from "./reading-room.ts";
@@ -49,10 +50,16 @@ export interface NavChild {
   id: string;
   label: string;
   href: string;
+  /** true: the label shows exactly as typed; false: menu capitals; absent:
+      the brand-spelling rule (src/lib/nav-case.ts) */
+  keepCase?: boolean;
 }
 export interface NavItem {
   id: string;
   label: string;
+  /** true: the label shows exactly as typed; false: menu capitals; absent:
+      the brand-spelling rule (src/lib/nav-case.ts) */
+  keepCase?: boolean;
   /** headers may omit href (pure grouping) or carry one (click-through) */
   href?: string;
   /** one level only — the editor never nests a child under a child */
@@ -210,13 +217,10 @@ export interface SiteConfig {
   rooms?: Record<string, RoomChatConfig>;
 }
 
-/** TASK-387: one room's own chat switch. `chat` optional so a future
-    per-room field could ride alongside it without disturbing this one;
-    today only `chat` exists. Absent `chat` reads as chat ON, same as an
-    absent room entry entirely (Named decision D). */
-export interface RoomChatConfig {
-  chat?: "on" | "hidden";
-}
+/** TASK-387 / Heart Field phase 1: the per-room switches live in
+    site-config-rooms.ts (client-safe — ClassroomView reads them too). */
+export { memberShareDefault, memberShareFor, type RoomChatConfig } from "./site-config-rooms.ts";
+import type { RoomChatConfig } from "./site-config-rooms.ts";
 
 export type SiteConfigPatch = {
   features?: Partial<SiteConfig["features"]>;
@@ -547,8 +551,12 @@ function sanitizeRooms(raw: unknown): Record<string, RoomChatConfig> | undefined
     if (!ROOM_SLUGS.includes(slug)) continue;
     if (!v || typeof v !== "object") continue;
     const chat = (v as Record<string, unknown>).chat;
-    if (chat !== "on" && chat !== "hidden") continue;
-    out[slug] = { chat };
+    const memberShare = (v as Record<string, unknown>).memberShare;
+    const entry: RoomChatConfig = {};
+    if (chat === "on" || chat === "hidden") entry.chat = chat;
+    if (memberShare === "on" || memberShare === "off") entry.memberShare = memberShare;
+    if (entry.chat === undefined && entry.memberShare === undefined) continue;
+    out[slug] = entry;
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }
@@ -569,10 +577,25 @@ export function roomsPatchError(raw: unknown): string | null {
   for (const [slug, v] of Object.entries(raw as Record<string, unknown>)) {
     if (!ROOM_SLUGS.includes(slug)) return `unknown room "${slug}"`;
     if (!v || typeof v !== "object") return `room "${slug}": the entry must be an object`;
-    const chat = (v as Record<string, unknown>).chat;
-    if (chat !== "on" && chat !== "hidden") return `room "${slug}": chat must be "on" or "hidden"`;
+    const o = v as Record<string, unknown>;
+    /* Heart Field phase 1: an entry carries `chat`, `memberShare`, or both;
+       each one present must be a known word, and at least one must ride. */
+    if (!("chat" in o) && !("memberShare" in o)) return `room "${slug}": chat must be "on" or "hidden"`;
+    if ("chat" in o && o.chat !== "on" && o.chat !== "hidden") return `room "${slug}": chat must be "on" or "hidden"`;
+    if ("memberShare" in o && o.memberShare !== "on" && o.memberShare !== "off")
+      return `room "${slug}": memberShare must be "on" or "off"`;
   }
   return null;
+}
+
+/** Heart Field phase 1: the per-slug, per-field rooms merge. */
+export function mergeRooms(
+  current: Record<string, RoomChatConfig> | undefined,
+  patch: Record<string, RoomChatConfig>,
+): Record<string, RoomChatConfig> {
+  const out: Record<string, RoomChatConfig> = { ...current };
+  for (const [slug, v] of Object.entries(patch)) out[slug] = { ...out[slug], ...v };
+  return out;
 }
 
 /** One child row: a leaf that must point at a real, known route — an
@@ -589,7 +612,7 @@ function sanitizeNavChild(raw: unknown): NavChild | null {
   if (!navHrefOk(href)) return null;
   const label = typeof o.label === "string" && o.label.trim() ? o.label.trim().slice(0, 60) : href;
   const id = typeof o.id === "string" && o.id.trim() ? o.id.trim().slice(0, 300) : href;
-  return { id, label, href };
+  return { id, label, href, ...caseFlag(o) };
 }
 
 /** One top-level row: a leaf (href) or a header (children), one level of
@@ -625,7 +648,7 @@ function sanitizeNavItem(raw: unknown): NavItem | null {
   const label = typeof o.label === "string" && o.label.trim() ? o.label.trim().slice(0, 60) : fallbackLabel;
   const fallbackId = href ?? `header-${children[0]?.id ?? "x"}`;
   const id = typeof o.id === "string" && o.id.trim() ? o.id.trim().slice(0, 60) : fallbackId;
-  return { id, label, ...(href ? { href } : {}), ...(migrated.length ? { children: migrated } : headingOnly ? { children: [] } : {}) };
+  return { id, label, ...caseFlag(o), ...(href ? { href } : {}), ...(migrated.length ? { children: migrated } : headingOnly ? { children: [] } : {}) };
 }
 
 /** The whole nav doc → known-good rows, or `undefined` when there's nothing
@@ -801,7 +824,9 @@ export async function saveSiteConfig(patch: SiteConfigPatch): Promise<SiteConfig
     // never replaces the whole map. Every slug named in the patch
     // replaces that slug's own entry; every other stored slug rides
     // through untouched (the merge site the review fold names).
-    rooms: patch.rooms !== undefined ? { ...current.rooms, ...patch.rooms } : current.rooms,
+    // Heart Field phase 1: and PER-FIELD within a slug, so flipping one
+    // room's memberShare never drops that room's saved chat switch.
+    rooms: patch.rooms !== undefined ? mergeRooms(current.rooms, patch.rooms) : current.rooms,
   });
   await writeStored(next);
   cache = next;

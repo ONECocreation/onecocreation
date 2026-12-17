@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import JitsiRoom from "@/components/booking/JitsiRoom";
+import LiveRoomBridge from "@/components/live/LiveRoomBridge";
+import { useLiveRooms, sameLiveRoom, type LiveRoomIdentity } from "@/components/live/LiveRoomContext";
+import CallLeftNote from "./CallLeftNote";
 import { PixelAvatar } from "@frens-earth/arcade-ui";
 import useNostrProfile from "@/hooks/useNostrProfile";
 import { SPACE_NAME } from "@/lib/identity-config";
@@ -16,6 +20,9 @@ import {
 } from "@/lib/room-access";
 import { soulsOnline, handleOf, type RosterResult, type Soul } from "./RoomPresence";
 import SceneFrame from "./SceneFrame";
+import NextEventCard, { type StageEvent } from "./NextEventCard";
+import CallToolbarToggle, { useToolbarPref } from "./CallToolbarToggle";
+import { shareStopNote } from "@/lib/share-arbiter";
 import type { StudioSceneId } from "@/lib/studio/scenes";
 
 /**
@@ -89,6 +96,20 @@ import type { StudioSceneId } from "@/lib/studio/scenes";
  * on camera today. A soul that matches nobody draws their picture — the
  * Admiral's own privacy default holds for everyone she didn't name.
  *
+ * THE CALL STAYS WITH YOU (block 979,634, lane oc-call-pip; pac: "the
+ * meeting is meant to keep the user in it ... in a picture-in-picture kind
+ * of focus"). Inside the site (the layout's LiveRoomsProvider) the live
+ * call is no longer mounted HERE: this seat renders LiveRoomBridge, and
+ * the layout-owned LiveRoomDock holds the ONE JitsiRoom with the same
+ * props, sitting exactly on this seat while it shows and in the corner
+ * when the member scrolls past or walks to another page (client
+ * navigation unmounts this page, never the layout, so the call never
+ * drops). Outside the provider (the repo's renderToStaticMarkup tests,
+ * any embed with no layout) the in-page JitsiRoom below is unchanged.
+ * The room going dark (Love's End, the poll) forgets the call; a hang-up
+ * while this page is open leaves CallLeftNote in the seat (the seat never
+ * rejoins by itself).
+ *
  * The Jitsi branch below stays byte-identical for `rail !== "vdo"` (absent
  * reads as jitsi, the pre-T-245 behavior) — this is a NEW branch inserted
  * ahead of it, never a rewrite of it.
@@ -147,12 +168,12 @@ import type { StudioSceneId } from "@/lib/studio/scenes";
  *  or the lookup simply hasn't answered yet) stays null — no picture, no
  *  guess, the house initial tile stands. */
 /** The live line, said once: two lines at every width, no dash (TASK-548). */
-function LiveLine({ roomTitle }: { roomTitle: string }) {
+function LiveLine({ roomTitle, stageWord }: { roomTitle: string; stageWord: string }) {
   return (
     <>
       Love is live in {roomTitle} now.
       <br />
-      The stage is lit.
+      {stageWord} is lit.
     </>
   );
 }
@@ -244,6 +265,10 @@ export default function RoomVideoSlot({
   fullSceneShowTitle,
   fullSceneStartsAt,
   fullSceneAfterHoursLine,
+  stageWord = "The stage",
+  callView,
+  allowShare,
+  nextEvent,
 }: {
   live: boolean;
   roomTitle: string;
@@ -308,8 +333,44 @@ export default function RoomVideoSlot({
   fullSceneStartsAt?: string;
   /** TASK-251: the "thank you" scene's after-hours line — "" = omitted. */
   fullSceneAfterHoursLine?: string;
+  /** Love's marks (block 979,231): what the stage is called in the two
+   *  visitor lines below. StageView passes "The Playground" on the Heart
+   *  Field and the Playground rooms (reading-room.ts's
+   *  stageIsThePlayground); every other room keeps "The stage". */
+  stageWord?: string;
+  /** Heart Field phase 1 (items 1, 3, 4): which view of the call this
+   *  viewer gets — "member" (muted, camera chosen at prejoin, the safe
+   *  toolbar) or "host" (Love: full toolbar, straight in). Absent = the
+   *  pre-phase-1 embed, byte-identical (tests/stage-shows-the-studio). */
+  callView?: "member" | "host";
+  /** member view: may members share their screen in this room now */
+  allowShare?: boolean;
+  /** Heart Field phase 1 (item 7): what's next on this stage when it's
+   *  dark. Absent/null = the room's honest "dark until live" line. */
+  nextEvent?: StageEvent | null;
 }) {
+  /* Heart Field phase 1 (item 3): the per-person toolbar show/hide */
+  const [toolbarShown, setToolbarShown] = useToolbarPref();
+  /* round 2: one screen share at a time — our words when this member's
+     own share stopped because Love or a newer sharer took over */
+  const [shareNote, setShareNote] = useState<string | null>(null);
   const canEmbed = live && !!jitsiDomain && !!liveRoom;
+  /* the call stays with you (lane oc-call-pip): inside the layout's
+     provider the call rides the dock; `callLeft` = they hung up here */
+  const liveStore = useLiveRooms();
+  const pathname = usePathname();
+  const [callLeft, setCallLeft] = useState(false);
+  const mounted = useRef(false);
+  const liveStoreRef = useRef(liveStore);
+  useEffect(() => {
+    liveStoreRef.current = liveStore;
+  });
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   /* the room's own slug, derived from the registry by title (the title
      itself comes from the same registry at the page) */
   const own = ROOMS.find((r) => r.title === roomTitle);
@@ -337,6 +398,35 @@ export default function RoomVideoSlot({
     ? soulsOnline(roster.joined, roster.presence).filter((s) => !stageSet.has(s.mxid))
     : [];
   const onCameraSet = new Set(onCameraMxids ?? []);
+
+  /* the room call this seat would hold right now (the dock's identity) */
+  const docked = !!liveStore && canEmbed && !canEmbedVdo && gate !== "signin" && gate !== "package";
+  const callKey = docked ? `${jitsiDomain}|${liveRoom}` : null;
+  const lastCall = useRef<LiveRoomIdentity | null>(null);
+  useEffect(() => {
+    const now: LiveRoomIdentity | null = callKey ? { kind: "call", domain: jitsiDomain!, room: liveRoom! } : null;
+    const was = lastCall.current;
+    lastCall.current = now;
+    /* the room went dark (Love's End, the poll) or changed under the call:
+       forget the old call outright, there is nothing to rejoin. An unmount
+       never runs this (navigation keeps the call). */
+    if (was && !sameLiveRoom(was, now)) {
+      liveStoreRef.current?.dismissIf(was);
+      setCallLeft(false);
+    }
+  }, [callKey, jitsiDomain, liveRoom]);
+  /* the call's own farewell (their hang-up, or Love ending it in Jitsi)
+     while THIS page is open: the seat says so and waits for their tap. A
+     stale call after this page unmounted does nothing (the dock's rejoin
+     card is the way back then). Stable: the bridge hands it to the store. */
+  const callEnded = useCallback(() => {
+    if (!mounted.current) return;
+    setCallLeft(true);
+    liveStoreRef.current?.dismissIf(lastCall.current);
+  }, []);
+  const callShareStopped = useCallback((r: Parameters<typeof shareStopNote>[0]) => {
+    if (mounted.current) setShareNote(shareStopNote(r));
+  }, []);
 
   return (
     <div className="card cl-video-slot">
@@ -426,7 +516,7 @@ export default function RoomVideoSlot({
             </div>
           )}
           <p style={{ margin: "0 0 12px", color: "var(--ink-body)", fontSize: ".9rem" }}>
-            <LiveLine roomTitle={roomTitle} />
+            <LiveLine roomTitle={roomTitle} stageWord={stageWord} />
           </p>
           {/* TASK-260: the pill stops lying — never a door back to the page
               you're already on. See `selfLink`'s note above. */}
@@ -438,11 +528,41 @@ export default function RoomVideoSlot({
         </div>
       ) : canEmbed ? (
         <div>
-          <div className="cl-stage-embed kit-call-tall">
-            <JitsiRoom domain={jitsiDomain!} room={liveRoom!} displayName={displayName} height="100%" />
+          <div className={`cl-stage-embed kit-call-tall${callView ? " cl-call-frame" : ""}${docked ? " cl-call-seat" : ""}`}>
+            {docked && callLeft ? (
+              <CallLeftNote roomTitle={roomTitle} onJoinAgain={() => setCallLeft(false)} />
+            ) : docked ? (
+              <LiveRoomBridge
+                kind="call"
+                domain={jitsiDomain!}
+                room={liveRoom!}
+                title={roomTitle}
+                homePath={pathname || joinHref}
+                homeLabel={`Back to ${roomTitle}`}
+                callView={callView}
+                allowShare={allowShare}
+                displayName={displayName}
+                liveSlug={slug ?? undefined}
+                onEnded={callEnded}
+                onShareStopped={callView === "member" ? callShareStopped : undefined}
+              />
+            ) : (
+            <JitsiRoom
+              domain={jitsiDomain!}
+              room={liveRoom!}
+              displayName={displayName}
+              height="100%"
+              callView={callView}
+              allowShare={allowShare}
+              toolbarAlwaysVisible={callView ? toolbarShown : undefined}
+              onShareStopped={callView === "member" ? (r) => setShareNote(shareStopNote(r)) : undefined}
+            />
+            )}
           </div>
+          {callView && <CallToolbarToggle shown={toolbarShown} onChange={setToolbarShown} />}
+          {shareNote && <p className="cl-share-note" role="status">{shareNote}</p>}
           <p style={{ margin: "0 0 12px", color: "var(--ink-body)", fontSize: ".9rem" }}>
-            <LiveLine roomTitle={roomTitle} />
+            <LiveLine roomTitle={roomTitle} stageWord={stageWord} />
           </p>
           {!selfLink && (
             <Link href={joinHref} className="btn btn-gold" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
@@ -455,7 +575,7 @@ export default function RoomVideoSlot({
           {live ? (
             <div>
               <p style={{ margin: "0 0 12px", color: "var(--ink-body)", fontSize: ".9rem" }}>
-                <LiveLine roomTitle={roomTitle} />
+                <LiveLine roomTitle={roomTitle} stageWord={stageWord} />
               </p>
               {!selfLink && (
                 <Link href={joinHref} className="btn btn-gold" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
@@ -463,9 +583,14 @@ export default function RoomVideoSlot({
                 </Link>
               )}
             </div>
+          ) : nextEvent !== undefined ? (
+            /* Heart Field phase 1 (item 7): the next-event card — the
+               room page always threads `nextEvent` (null = nothing on the
+               calendar, the card keeps the honest dark line) */
+            <NextEventCard event={nextEvent} stageWord={stageWord} />
           ) : (
             <p style={{ margin: 0, color: "var(--muted)", fontSize: ".86rem", maxWidth: 340 }}>
-              The stage is dark until this room goes live — the door lights right here when it does.
+              {stageWord} is dark until this room goes live — the door lights right here when it does.
             </p>
           )}
         </div>

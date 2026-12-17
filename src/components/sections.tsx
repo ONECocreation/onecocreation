@@ -7,12 +7,16 @@ import { listServices } from "@/lib/booking";
 import { listItems, getItem } from "@/lib/store";
 import { JAR_ITEMS } from "@/lib/jars";
 import { getSiteConfig } from "@/lib/site-config";
+import { classesDoor, HEART_FIELD_URL } from "@/lib/classes";
 import { tierRailsOn } from "@/lib/tier-offer";
 import { liveAdapter, ensureSquareVault } from "@/lib/payments";
 import { DEFAULT_READING_SCHEDULE, validateReadingSchedule, type ReadingSchedule } from "@/lib/reading-schedule";
 import SubscribeForm from "./SubscribeForm";
+import MeditationSignup from "./MeditationSignup";
 import type { JarKey } from "./TipJar";
 import WildDoors from "./WildDoors";
+import HomeReadingDoor from "./reading/HomeReadingDoor";
+import { QA_QUESTIONS_PATH, ASK_A_QUESTION } from "@/lib/qa-ask";
 import LightCode from "./LightCode";
 import { cartridge } from "@/brand/cartridge";
 import CosmicSky from "./CosmicSky";
@@ -150,7 +154,7 @@ export function Hero({ reading = DEFAULT_READING_SCHEDULE }: { session?: Visitor
           {readingDoor && (
             <>
               <p style={{ margin: "4px 0 0", fontSize: ".9rem", color: "var(--muted)" }}>{readingDoor.words}</p>
-              <Link className="btn btn-rose" href={readingDoor.href}>Join the Weekly Reading</Link>
+              <HomeReadingDoor className="btn btn-rose" href={readingDoor.href}>Join the Weekly Reading</HomeReadingDoor>
               {/* TASK-228 (0018.06.23 a₿): Love's own Weekly Reading art — an
                   open book whose pages curl into a heart — sits under the
                   door, the door's own width, framed like the welcome doors'
@@ -168,6 +172,12 @@ export function Hero({ reading = DEFAULT_READING_SCHEDULE }: { session?: Visitor
               </div>
             </>
           )}
+          {/* Love's marks (block 979,231): the Submit Q&A door, under
+              the reading unit and apart from its rose button (pac's T-640
+              pin: "break up the 2 buttons"), the house ghost like the
+              meditation door below. Every visitor: the box needs no
+              account (src/lib/qa-ask.ts). */}
+          <Link className="btn btn-ghost" href={QA_QUESTIONS_PATH}>{ASK_A_QUESTION}</Link>
           {/* TASK-547 (Admiral, live reading day): the reading unit (words
               above, button, book picture below) comes FIRST; the meditation
               door follows it. Same classes, same gap, no copy change. */}
@@ -234,9 +244,9 @@ export function packageWaitlistProps(tier: "A" | "B" | "C", slug: string | undef
 export const PACKAGE_DOORS_WORDS = "Your package opens its doors.";
 
 /* T-645 1c (block 976,007): /packages renders this section with
-   gateNote={false} (the Admiral's ruling, "Take the note off the page").
-   The home page calls it bare and keeps its "How the gate works:" note
-   until he rules on the home page. */
+   gateNote={false} (the Admiral's ruling, "Take the note off the page"),
+   and so does the home page (desk card 976015, "Take it off the home page
+   too"). The default stays true so a bare call keeps today's markup. */
 export async function Packages({ gateNote = true }: { gateNote?: boolean } = {}) {
   /* TASK-187 GATE (0018.06.18 a₿ · block 966,104) — the home hero's package
      doors follow the memberships switch, same visibility-only idiom as
@@ -251,6 +261,9 @@ export async function Packages({ gateNote = true }: { gateNote?: boolean } = {})
      its door both walk straight to that sale instead of collecting another
      waitlist signup. */
   const railsOn = tierRailsOn(switches);
+  /* lane/oc-sats-when-bitcoin-on (block 976,021): the sats line shows only
+     while the bitcoin rail is live — the same liveRails() truth below */
+  const { btc } = await liveRails();
   const cards = [
     { tier: "A" as const, accent: "a", img: cartridge.tierArt.A, feats: ["Live weekly meetup in Love's room — 4× a month", "Explore your Clair Senses through breath", "Meditations, toning, light language", "A held energetic field, in community"] },
     { tier: "B" as const, accent: "b", img: cartridge.tierArt.B, feats: ["Everything in Weekly Intuitive", "Weekly recorded reading + affirmations", "Weekly live meetup in Love's room", "Movement, meditation & navigation"] },
@@ -296,7 +309,7 @@ export async function Packages({ gateNote = true }: { gateNote?: boolean } = {})
                 <div className="body">
                   <Link href={`/packages/${slug}`} className={`tier-name-pill tier-pill--${c.accent}`} style={{ textDecoration: "none" }}>{t.name}</Link>
                   <div className="price">${t.priceUsd}<small>/mo</small></div>
-                  <div className="sats">⚡ ≈ {t.priceSats.toLocaleString()} sats / month</div>
+                  {btc && <div className="sats">⚡ ≈ {t.priceSats.toLocaleString()} sats / month</div>}
                   <ul className="feat">{c.feats.map((f) => <li key={f}>{f}</li>)}</ul>
                   {/* TASK-119 (0018.06.16 a₿): buy/pay buttons hidden while
                       payments are off — each tier offers the waitlist instead
@@ -384,7 +397,7 @@ export async function Jewelry() {
                 <h3 style={{ fontWeight: 400, fontSize: "1.1rem" }}>{it.name}</h3>
                 <p style={{ color: "var(--muted)", fontSize: ".85rem", minHeight: "2.4em" }}>{it.story}</p>
                 <div className="price" style={{ fontSize: "1.2rem" }}>${it.usd}</div>
-                <div className="sats">⚡ ≈ {it.sats} sats</div>
+                {rails.btc && <div className="sats">⚡ ≈ {it.sats} sats</div>}
                 <p style={{ fontSize: ".72rem", color: "var(--muted)", margin: "8px 0 12px" }}>Handmade · ships in 3–5 days</p>
               </div>
             </div>
@@ -404,6 +417,8 @@ export async function Services() {
   // The REAL shelf — same services the booking rail sells, in Love's order.
   const services = await listServices();
   const shelfIds = new Set((await listItems()).map((i) => i.id));
+  /* lane/oc-sats-when-bitcoin-on: no sats line on a card while bitcoin is off */
+  const { btc } = await liveRails();
   // real photography per session (Admiral, 0018.05.15 — no more emoji tiles)
   const IMG: [RegExp, string][] = [
     [/discovery/i, cartridge.hero.loveSidelook],
@@ -436,7 +451,7 @@ export async function Services() {
                 blurb: s.blurb ?? "",
                 durationMin: s.durationMin,
                 usd: s.price.fiat ? Math.round(s.price.fiat.amount / 100) : undefined,
-                sats: s.price.sats,
+                sats: btc ? s.price.sats : undefined,
                 pwyc: s.pricingMode === "pwyc",
                 inStore: shelfIds.has(s.id),
                 img: imgFor(s.id),
@@ -501,7 +516,8 @@ export async function Classes() {
           )}
         </div>
         <div className="center reveal" style={{ marginTop: 24 }}>
-          <Link className="btn" href="/classes">Enter your rooms</Link>
+          {/* block 976,021: Classes OFF sends this to the free Heart Field (classesDoor) */}
+          <Link className="btn" href={classesDoor(switches) ?? HEART_FIELD_URL}>Enter your rooms</Link>
         </div>
         <p className="note reveal"><b>Matrix-powered</b> — paying for a package sends your invite automatically, One Cocreation-branded (replacing Patreon / Mighty Networks / Kajabi). Your rooms, your keys.</p>
       </div>
@@ -550,7 +566,7 @@ export async function Affirmations() {
               <div className="body">
                 <h3 style={{ fontWeight: 400 }}>{a.name}</h3>
                 <p style={{ color: "var(--muted)", margin: ".2em 0 .6em" }}>{a.sub}</p>
-                <div className="price">$11.11</div><div className="sats">⚡ ≈ 11,110 sats</div>
+                <div className="price">$11.11</div>{rails.btc && <div className="sats">⚡ ≈ 11,110 sats</div>}
                 <Link className="btn btn-ghost push" style={{ marginTop: 16 }} href="/store">Add ⚡</Link>
               </div>
             </div>
@@ -625,18 +641,24 @@ export async function Donations() {
   );
 }
 
-export function FreeMeditation() {
+/** `heading={false}` (the /meditation page, block 976,027): the page's top
+ *  (kit PageHero) already says the kicker and heading, so the section opens
+ *  on the words. The home page calls it bare and is unchanged.
+ *  `member` (lane/oc-meditation-member, block 978,929): the page's own
+ *  server-side session read; a signed-in member sees Love's line and the
+ *  download instead of the email box (MeditationSignup.tsx). */
+export function FreeMeditation({ heading = true, member = false }: { heading?: boolean; member?: boolean } = {}) {
   return (
     <section id="free">
       <div className="wrap">
         <div className="two-col" style={{ gap: 36 }}>
           <img src="/images/dusk-lake-storm-light.webp" alt="Love's own photograph: a still lake under mountains at dusk, orange light breaking through storm cloud" style={{ borderRadius: 24, boxShadow: "var(--soft)" }} />
           <div>
-            <p className="kicker">Be in the Know</p>
-            <h2 className="sec-h">A Free Meditation, With Love</h2>
+            {heading && <p className="kicker">Be in the Know</p>}
+            {heading && <h2 className="sec-h">A Free Meditation, With Love</h2>}
             <p style={{ color: "var(--ink-body)", fontSize: "1.02rem" }}>Join the newsletter and receive <strong style={{ color: "var(--rose)" }}>&ldquo;Unzip Into the New You&rdquo;</strong> — a free guided meditation, plus a weekly note of inspiration.</p>
             <p style={{ fontSize: ".85rem", color: "var(--muted)", margin: "0 0 26px" }}>Delivered straight to your inbox — on the house, from our 💞 to yours.</p>
-            <SubscribeForm source="meditation" />
+            <MeditationSignup member={member} />
           </div>
         </div>
       </div>

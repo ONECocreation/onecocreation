@@ -98,7 +98,9 @@ describe("the Stage layout — the Video layout's shape won", () => {
   it("the dark stage keeps the honest dark-stage voice above the chat", async () => {
     const StageView = (await import("@/components/rooms/StageView")).default;
     const html = renderToStaticMarkup(createElement(StageView, PROPS));
-    expect(html).toContain("The stage is dark");
+    /* Love's marks (block 979,231): on the Heart Field the stage is called the Playground */
+    expect(html).toContain("The Playground is dark");
+    expect(html).not.toContain("The stage is dark");
   });
 
   it("the lit stage mounts the T-146 embed (jitsiDomain/liveRoom threaded)", async () => {

@@ -545,7 +545,15 @@ describe("preview equals sent: eleven EDITABLE_LETTERS keys with sample slots", 
     link: `${SITE}/reading`,
     linkWords: "Open the reading page",
   };
-  const joinLinkFragment = `<p style="margin:22px 0;"><a href="${SITE}/reading" style="background:#b4862b;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;">Open the reading page</a></p>`;
+  /* Love's marks (block 979,231): the button wears the site's pink gradient
+     (mail.ts letterButton -> pill "cta"), no longer the gold #b4862b pill */
+  const joinLinkFragment =
+    `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0;"><tr><td>` +
+    `<table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-table;"><tr>
+    <td bgcolor="#C56E8B" style="border-radius:6px;background:linear-gradient(135deg,#E7B2C3,#C56E8B);background-color:#C56E8B;color:#2E0E1D;">
+      <a href="${SITE}/reading" style="display:inline-block;padding:13px 30px;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#2E0E1D !important;text-decoration:none;border-radius:6px;"><font color="#2E0E1D"><span style="color:#2E0E1D !important;">Open the reading page</span></font></a>
+    </td></tr></table>` +
+    `</td></tr></table>`;
 
   it("join-reminder: joinReminderLetter string-equals letterFor with the same machine parts (TASK-519)", async () => {
     const { joinReminderLetter } = await import("@/lib/join-letters");

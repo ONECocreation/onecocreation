@@ -7,7 +7,9 @@ import { createPortal } from "react-dom";
 import type { SiteConfig } from "@/lib/site-config";
 import { READING_PAGE_PATH, READING_ROOM_PATH } from "@/lib/reading-room";
 import { LIVE_WITH_LOVE_URL } from "@/lib/live-with-love";
-import { COLLABORATIONS_HREF, COLLABORATIONS_SUBS, DOTERRA_TAB_LABEL, DOTERRA_URL, PLACEHOLDER_NAV_HREFS } from "@/lib/collab-tabs";
+import { COLLABORATIONS_HREF, COLLABORATIONS_SUBS, DOTERRA_TAB_LABEL, PLACEHOLDER_NAV_HREFS, doterraLink } from "@/lib/collab-tabs";
+import { qrDrawing } from "@/lib/doterra-qr";
+import { caseFlag, exactClass } from "@/lib/nav-case";
 
 /**
  * The consolidated nav (Admiral, 0018.05.13): main doors with sub-menus, so
@@ -19,8 +21,10 @@ import { COLLABORATIONS_HREF, COLLABORATIONS_SUBS, DOTERRA_TAB_LABEL, DOTERRA_UR
  * SiteHeader can't pass the doc down (it's client-reachable via
  * MemberProfile/OperatorGate, so no server import may enter its graph), so the
  * switches ride the public half of /api/admin/site — same fetch idiom as
- * FrenBadge. Until the answer lands only the doors every config carries
- * render, so a hidden feature never flashes on.
+ * FrenBadge. Until the answer lands the bar carries no tabs at all (block
+ * 976,140, the Admiral's answer B: see menuForLoad below); if it never
+ * lands, only the doors every config carries render, so a hidden feature
+ * never flashes on.
  *
  * TASK-137 (0018.06.17 a₿) — the menu Love can shape:
  *  · Community is now a HEADER, not a switch: it always renders because two
@@ -43,8 +47,10 @@ import { COLLABORATIONS_HREF, COLLABORATIONS_SUBS, DOTERRA_TAB_LABEL, DOTERRA_UR
 
 export interface MenuItem {
   label: string;
+  /** the row's saved capitals flag (absent = the brand-spelling rule, nav-case.ts) */
+  keepCase?: boolean;
   href: string;
-  subs?: { label: string; href: string }[];
+  subs?: { label: string; href: string; keepCase?: boolean }[];
 }
 
 /** Every real route a nav item may point to: its plain name (the editor's
@@ -153,11 +159,15 @@ export function buildDefaultMenu(s: SiteConfig | null): MenuItem[] {
   // opens /classes only while the Classes switch is ON; OFF, the tab opens
   // its first row instead, the same way Store already does when `store` is
   // OFF (just above).
+  // Block 976,027 (desk card 976022, the Admiral's answer A): Contact gets
+  // its own row right after 11:11, so /contact keeps a menu door now that
+  // the 11:11 row opens her YouTube lives.
   const community: NonNullable<MenuItem["subs"]> = [
     { label: "Read with Love", href: READING_PAGE_PATH },
     { label: "Replays", href: "/replays" },
     ...(READING_ROOM_PATH ? [{ label: "Heart Field", href: READING_ROOM_PATH }] : []),
     { label: "11:11 Live with Love", href: LIVE_WITH_LOVE_URL },
+    { label: "Contact", href: "/contact" },
     { label: "Free meditation", href: "/meditation" },
     ...(s?.features.classes ? [{ label: "Classes", href: "/classes" }] : []),
     ...(s?.features.news ? [{ label: "News & letters", href: "/news" }] : []),
@@ -175,7 +185,10 @@ export function buildDefaultMenu(s: SiteConfig | null): MenuItem[] {
      own future page, never a nested fly-out. The doTERRA row is a leaf;
      the component below opens its pop-up instead of sailing out. */
   menu.push({ label: "Collaborations", href: COLLABORATIONS_HREF, subs: [...COLLABORATIONS_SUBS] });
-  menu.push({ label: DOTERRA_TAB_LABEL, href: DOTERRA_URL });
+  /* The doTERRA tab rides only when Love's real link is set — no stand-in
+     fallback to the doterra.com home page. */
+  const doterraHref = doterraLink();
+  if (doterraHref) menu.push({ label: DOTERRA_TAB_LABEL, href: doterraHref });
   menu.push({ label: "Support", href: "/support" });
   return menu;
 }
@@ -201,12 +214,12 @@ export function buildMenu(s: SiteConfig | null): MenuItem[] {
   for (const item of nav.items) {
     const rawChildren = item.children ?? [];
     if (rawChildren.length === 0) {
-      if (item.href && pageOn(s, item.href)) menu.push({ label: item.label, href: item.href });
+      if (item.href && pageOn(s, item.href)) menu.push({ label: item.label, href: item.href, ...caseFlag(item) });
       continue;
     }
-    const subs = rawChildren.filter((c) => pageOn(s, c.href)).map((c) => ({ label: c.label, href: c.href }));
+    const subs = rawChildren.filter((c) => pageOn(s, c.href)).map((c) => ({ label: c.label, href: c.href, ...caseFlag(c) }));
     if (subs.length === 0) continue;
-    menu.push({ label: item.label, href: item.href && pageOn(s, item.href) ? item.href : subs[0].href, subs });
+    menu.push({ label: item.label, href: item.href && pageOn(s, item.href) ? item.href : subs[0].href, subs, ...caseFlag(item) });
   }
   return menu;
 }
@@ -237,9 +250,27 @@ export function isOutsideHref(href: string): boolean {
   return href.startsWith("https://");
 }
 
+/** Block 976,140 (desk card 976039, the Admiral's answer B, "Empty until it
+    lands"): the bar shows NO tabs until Love's saved menu arrives, so the
+    built-in menu never flashes up first on a slow line. Three states:
+      · "waiting": the fetch has not answered yet. No tabs (the bar keeps
+        its height; the logo and the basket/name tail still draw).
+      · "landed": her saved menu (buildMenu(config)), as before.
+      · "failed": the fetch errored or answered without a config. The
+        built-in menu (buildMenu(null), the switch-free doors) so a visitor
+        is never left with an empty bar for good.
+    Pure and exported so tests pin the ruling without a DOM. */
+export type MenuLoad = { state: "waiting" } | { state: "landed"; config: SiteConfig } | { state: "failed" };
+
+export function menuForLoad(load: MenuLoad): MenuItem[] {
+  if (load.state === "waiting") return [];
+  if (load.state === "landed") return buildMenu(load.config);
+  return buildMenu(null);
+}
+
 export default function NavMenu() {
   const [open, setOpen] = useState(false); // hamburger
-  const [switches, setSwitches] = useState<SiteConfig | null>(null);
+  const [load, setLoad] = useState<MenuLoad>({ state: "waiting" });
   const [doterra, setDoterra] = useState(false); // T-637: the doTERRA pop-up
   const ref = useRef<HTMLElement>(null);
   const pathname = usePathname() ?? "";
@@ -247,11 +278,11 @@ export default function NavMenu() {
   useEffect(() => {
     fetch("/api/admin/site", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d?.ok && d.config && setSwitches(d.config))
-      .catch(() => {});
+      .then((d) => setLoad(d?.ok && d.config ? { state: "landed", config: d.config } : { state: "failed" }))
+      .catch(() => setLoad({ state: "failed" }));
   }, []);
 
-  const menu = buildMenu(switches);
+  const menu = menuForLoad(load);
 
   /* where-you-are wears the dawn — the TASK-176 ruling: the TAB lights only
      for its own page (never a child's); a CHILD keeps its own mark */
@@ -273,12 +304,16 @@ export default function NavMenu() {
 
   /* TASK-637: the doTERRA tab. Love's text (972653): "a link to her
      personal doTERRA set up - maybe a pop-up with a scan code when they
-     click the link". The link AND the scan code stay placeholders
-     (src/lib/collab-tabs.ts is her seam) until she gives them; the tab
-     opens the pop-up below instead of sailing out. Keyed on the tab's own
+     click the link". Her link lives in src/lib/collab-tabs.ts (her seam)
+     and the scan code is drawn from that same link; the tab opens the
+     pop-up below instead of sailing out. No real link, no pop-up: a
+     doTERRA tab without one stays a plain link. Keyed on the tab's own
      label so no other row changes — a tab Love renames on the board to
      something else becomes a plain link again. */
-  const doterraItem = menu.find((m) => !m.subs && m.label.toLowerCase() === DOTERRA_TAB_LABEL.toLowerCase());
+  const doterraTab = menu.find((m) => !m.subs && m.label.toLowerCase() === DOTERRA_TAB_LABEL.toLowerCase());
+  const doterraHref = doterraTab ? doterraLink(doterraTab.href) : null;
+  const doterraItem = doterraHref ? doterraTab : undefined;
+  const doterraQr = doterra && doterraHref ? qrDrawing(doterraHref) : null;
 
   useEffect(() => {
     if (!doterra) return;
@@ -299,7 +334,7 @@ export default function NavMenu() {
       >
         ☰
       </button>
-      <div className={`nav-items${open ? " is-open" : ""}`}>
+      <div className={`nav-items${open && menu.length > 0 ? " is-open" : ""}`} aria-busy={load.state === "waiting" ? true : undefined}>
         {menu.map((m) => (
           <div key={m.label} className={`nav-item${m.subs ? " has-sub" : ""}`}>
             {m === doterraItem ? (
@@ -307,16 +342,16 @@ export default function NavMenu() {
                  spacing — house.css:679 already resets a button's chrome);
                  NO inline typography, so the tab matches its siblings
                  exactly (Number One's note on the mockup) */
-              <button type="button" className="nav-link"
+              <button type="button" className={`nav-link${exactClass(m)}`}
                 onClick={() => { setOpen(false); setDoterra(true); }}>
                 {m.label}
               </button>
             ) : isOutsideHref(m.href) ? (
-              <a className="nav-link" href={m.href} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
+              <a className={`nav-link${exactClass(m)}`} href={m.href} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
                 {m.label}
               </a>
             ) : (
-            <Link className={`nav-link${tabHere(m) ? " is-here" : ""}`} href={m.href}
+            <Link className={`nav-link${tabHere(m) ? " is-here" : ""}${exactClass(m)}`} href={m.href}
               prefetch={PLACEHOLDER_NAV_HREFS.has(m.href) ? false : undefined}
               aria-current={tabHere(m) ? "page" : undefined} onClick={() => setOpen(false)}>
               {m.label}
@@ -325,11 +360,11 @@ export default function NavMenu() {
             {m.subs && (
               <div className="nav-sub">
                 {m.subs.map((s) => isOutsideHref(s.href) ? (
-                  <a key={s.href} href={s.href} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
+                  <a key={s.href} href={s.href} className={exactClass(s).trim() || undefined} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
                     {s.label}
                   </a>
                 ) : (
-                  <Link key={s.href} href={s.href} className={here(s.href) ? "is-here" : undefined}
+                  <Link key={s.href} href={s.href} className={`${here(s.href) ? "is-here" : ""}${exactClass(s)}`.trim() || undefined}
                     prefetch={PLACEHOLDER_NAV_HREFS.has(s.href) ? false : undefined}
                     aria-current={here(s.href) ? "page" : undefined} onClick={() => setOpen(false)}>
                     {s.label}
@@ -343,7 +378,7 @@ export default function NavMenu() {
       {/* T-637: the pop-up portals to body (house.css's .doterra-* block
           says why) and centres on both axes at every width — the Admiral's
           pins on the mockup set. */}
-      {doterra && doterraItem && createPortal(
+      {doterra && doterraItem && doterraHref && doterraQr && createPortal(
         <div role="dialog" aria-modal="true" aria-label="doTERRA" className="doterra-overlay"
           onClick={() => setDoterra(false)}>
           <div className="doterra-card" onClick={(e) => e.stopPropagation()}>
@@ -351,32 +386,14 @@ export default function NavMenu() {
             <p className="doterra-intro">
               Love&apos;s own doTERRA page opens from here. Scan the code with your phone, or open the link below.
             </p>
-            {/* placeholder scan code: Love's real doTERRA scan code replaces this square */}
-            <svg width="132" height="132" viewBox="0 0 132 132" role="img" className="doterra-qr"
-              aria-label="Placeholder scan code - Love's real doTERRA scan code goes here">
-              {[0, 96, 0].map((x, i) => (
-                <g key={i} className="qr-ink">
-                  <rect x={[4, 92, 4][i]} y={[4, 4, 92][i]} width="36" height="36" rx="4" />
-                  <rect x={[10, 98, 10][i]} y={[10, 10, 98][i]} width="24" height="24" rx="2" className="qr-paper" />
-                  <rect x={[16, 104, 16][i]} y={[16, 16, 104][i]} width="12" height="12" rx="2" className="qr-ink" />
-                </g>
-              ))}
-              {[52, 66, 80, 96, 110].map((x, i) =>
-                [52, 74, 96, 110].map((y, j) =>
-                  (i * 7 + j * 13) % 3 === 0 ? <rect key={`${x}-${y}`} x={x} y={y} width="10" height="10" className="qr-ink" /> : null
-                )
-              )}
-              {[52, 66, 80].map((y, i) =>
-                [8, 22, 36].map((x, j) =>
-                  (i + j) % 2 === 0 ? <rect key={`m${x}-${y}`} x={x} y={y} width="10" height="10" className="qr-ink" /> : null
-                )
-              )}
+            {/* the scan code, drawn from the very link the button opens */}
+            <svg width="132" height="132" viewBox={`0 0 ${doterraQr.size} ${doterraQr.size}`} role="img" className="doterra-qr"
+              shapeRendering="crispEdges" aria-label="Scan code for Love's doTERRA page">
+              <rect width={doterraQr.size} height={doterraQr.size} className="qr-paper" />
+              <path d={doterraQr.path} className="qr-ink" />
             </svg>
-            <p className="doterra-note">
-              placeholder: the scan code and the link are Love&apos;s to give
-            </p>
             <div className="doterra-asks">
-              <a className="btn btn-sm" href={doterraItem.href} target="_blank" rel="noopener noreferrer">
+              <a className="btn btn-sm" href={doterraHref} target="_blank" rel="noopener noreferrer">
                 Open the doTERRA site
               </a>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDoterra(false)}>

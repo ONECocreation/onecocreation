@@ -5,6 +5,7 @@ import { enqueue } from "./mail-queue";
 import { brandShell, pill } from "./mail";
 import { siteBase } from "./subscribers";
 import { SPACE_NAME } from "./identity-config";
+import { CLASS_ID_RE } from "./class-archive-model";
 
 /**
  * THE LIVE FLAG (TASK-37/S40 lane 2) — one KV-backed truth for "Love is
@@ -42,6 +43,12 @@ export interface LiveState {
    *  instant `live !== true`) — closing the room clears it for free, no
    *  separate clear ever required by that path. */
   afterHours?: { room: string; at: number };
+  /** block 980,0xx (lane oc-class-page-template): Love pressed Go live on
+   *  a CLASS page, so this live session belongs to that class (an id inside
+   *  `room`). Absent when she opened the room itself. Server-side only:
+   *  the public /api/live never repeats it (a class id names the class, and
+   *  a lower tier learns nothing of a class, not even its title). */
+  classId?: string;
 }
 
 const KEY = "oc:live";
@@ -232,6 +239,7 @@ export async function getLiveState(): Promise<LiveState> {
       room: s.room,
       startedAt: typeof s.startedAt === "number" ? s.startedAt : undefined,
       afterHours: sanitizeAfterHours(s.afterHours),
+      ...(typeof s.classId === "string" && CLASS_ID_RE.test(s.classId) ? { classId: s.classId } : {}),
     };
   } catch {
     return IDLE;

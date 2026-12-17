@@ -5,13 +5,14 @@ import StoreItemCard, { type PriceRails } from "@/components/store/StoreItemCard
 import FreeMeditationCard from "@/components/store/FreeMeditationCard";
 import type { StoreItem } from "@/lib/store";
 import { STORE_SECTIONS, doorForItem, groupItemsByBundle, type StoreSection } from "@/lib/store-sections";
-import { JAR_ITEMS } from "@/lib/jars";
+import { OFF_SHELF_IDS } from "@/lib/jars";
 import { cartridge } from "@/brand/cartridge";
 
 /* TASK-498 (R-072): the jars' shelf ids, one source (@/lib/jars, the same
    map T-411 pinned) — the grid exclusion keys on the ids, never on the
    category word "gifts". */
-const JAR_IDS = new Set<string>(Object.values(JAR_ITEMS));
+/* T-646: the jar items AND the three dollar gifts stay off (OFF_SHELF_IDS) */
+const JAR_IDS = OFF_SHELF_IDS;
 
 /**
  * THE SHELF SECTION (TASK-176, 0018.06.18 a₿ · block 966098) — one shelf
@@ -107,6 +108,7 @@ export default function ShelfSection({
   withFreeCard = false,
   wholeShelfLink = false,
   padTop = false,
+  heading = true,
 }: {
   group: ShelfGroupWithItems;
   /** the live rails (T-157): the shelf judges them server-side and passes them down */
@@ -117,6 +119,10 @@ export default function ShelfSection({
   wholeShelfLink?: boolean;
   /** the filtered routes render the section straight under the sticky header */
   padTop?: boolean;
+  /** false when the page's own top (kit PageHero) already says the shelf's
+   *  title and blurb (the filtered routes, block 976,027): the words are
+   *  said once, in the top; the whole-shelf link stays here */
+  heading?: boolean;
 }) {
   const band = SHELF_BANDS[group.anchor];
   const free = withFreeCard && hasFreeMeditation();
@@ -138,15 +144,19 @@ export default function ShelfSection({
       } as React.CSSProperties}>
       <div className="wrap">
         <div className="center reveal" style={{ marginBottom: 26 }}>
-          <h2 className="sec-h" style={{ fontSize: "1.7rem", color: band?.dark ? "var(--ink-strong)" : undefined }}>
-            {group.icon} {group.title}
-          </h2>
-          <p style={{ color: "var(--muted)", maxWidth: 560, margin: "6px auto 0", fontSize: ".95rem" }}>
-            {group.blurb}
-          </p>
+          {heading && (
+            <>
+              <h2 className="sec-h" style={{ fontSize: "1.7rem", color: band?.dark ? "var(--ink-strong)" : undefined }}>
+                {group.icon} {group.title}
+              </h2>
+              <p style={{ color: "var(--muted)", maxWidth: 560, margin: "6px auto 0", fontSize: ".95rem" }}>
+                {group.blurb}
+              </p>
+            </>
+          )}
           {wholeShelfLink && (
             <p style={{ margin: "14px 0 0" }}>
-              <Link className="btn btn-ghost btn-sm" href="/store">see the whole shelf →</Link>
+              <Link className="btn btn-ghost btn-sm" href="/store">see the whole shelf</Link>
             </p>
           )}
         </div>

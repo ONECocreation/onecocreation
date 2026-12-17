@@ -1,4 +1,5 @@
 import type { NavChild, NavItem } from "@/lib/site-config";
+import { caseFlag } from "./nav-case.ts";
 
 /**
  * NAV EDIT — the menu editor's pure state helpers (TASK-188, 0018.06.18 a₿).
@@ -64,7 +65,7 @@ export function nestUnder(items: NavItem[], leafIndex: number, targetIndex: numb
   const targetPos = withoutLeaf.indexOf(target);
   if (targetPos < 0) return items;
   const next = withoutLeaf.slice();
-  const child: NavChild = { id: leaf.href, label: leaf.label, href: leaf.href };
+  const child: NavChild = { id: leaf.href, label: leaf.label, href: leaf.href, ...caseFlag(leaf) };
   next[targetPos] = { ...target, children: [...(target.children ?? []), child] };
   return next;
 }
@@ -98,7 +99,7 @@ function foldsToLeaf(row: NavItem): boolean {
 function rowAt(items: NavItem[], ref: RowRef): NavItem | null {
   if (ref.parent === null) return items[ref.index] ?? null;
   const c = items[ref.parent]?.children?.[ref.index];
-  return c ? { id: c.id, label: c.label, href: c.href } : null;
+  return c ? { id: c.id, label: c.label, href: c.href, ...caseFlag(c) } : null;
 }
 
 /** May this row be placed under tab `parent` (index in `items`)? The one
@@ -158,6 +159,7 @@ export function moveRowTo(items: NavItem[], from: RowRef, to: PlaceRef): NavItem
     id: row.href as string,
     label: row.label,
     href: row.href as string,
+    ...caseFlag(row),
   });
   list[slot] = { ...list[slot], item: { ...dest, children: kids } };
   return list.map((e) => e.item);

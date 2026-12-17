@@ -111,20 +111,25 @@ describe('A — ConstellationCard.tsx: "dress your profile card" lights from the
 });
 
 describe("B — WelcomeFlow.tsx: the community-name claim form (Named decision 2)", () => {
+  /* block 979,3xx: the form itself moved into the shared NameClaimField
+     (the /me constellation card opens the same one in place) — the pins
+     below follow it there; WelcomeFlow keeps the gate. */
   const flow = () => readSrc("components", "welcome", "WelcomeFlow.tsx");
+  const field = () => readSrc("components", "me", "NameClaimField.tsx");
+  const rules = () => readSrc("components", "me", "name-claim.ts");
 
   it("reuses the EXACT PUT call DoorSheet.tsx/SignInCard.tsx already make", () => {
-    const src = flow();
+    const src = field();
     expect(src).toContain('fetch("/api/member/profile"');
     expect(src).toMatch(/method:\s*"PUT"/);
-    expect(src).toContain("JSON.stringify({ accountName: want, displayName: want })");
+    expect(src).toContain("JSON.stringify(claimBody(wish, alsoCallMe))");
+    expect(rules()).toContain("{ accountName: name, displayName: name }");
   });
 
-  it("kit components only — Field + Button, submit type flows through Button's {...rest} spread", () => {
+  it("WelcomeFlow mounts the shared field — one claim form for /welcome and /me", () => {
     const src = flow();
-    expect(src).toContain('import Field from "@/components/kit/Field"');
-    expect(src).toContain('import Button from "@/components/kit/Button"');
-    expect(src).toMatch(/<Button type="submit"/);
+    expect(src).toContain('import NameClaimField from "@/components/me/NameClaimField"');
+    expect(src).toMatch(/<NameClaimField id="welcome-account-name"/);
   });
 
   it('gated to an email member with no accountName yet — never renders for key members or an already-named member', () => {
@@ -132,10 +137,10 @@ describe("B — WelcomeFlow.tsx: the community-name claim form (Named decision 2
     expect(src).toMatch(/session\.space === "email" && accountName === ""/);
   });
 
-  it("a 409's reason renders inline through the same error slot the kit Field already carries", () => {
-    const src = flow();
-    expect(src).toContain("setClaimError(data?.reason ??");
-    expect(src).toMatch(/error=\{claimError\s*\?\?\s*undefined\}/);
+  it("a 409's reason renders inline, announced as an alert", () => {
+    const src = field();
+    expect(src).toContain("setError(data?.reason ??");
+    expect(src).toMatch(/role="alert"/);
   });
 });
 

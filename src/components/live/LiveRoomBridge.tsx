@@ -45,10 +45,15 @@ export default function LiveRoomBridge({
   homeLabel,
   chip,
   coverUp,
+  callView,
+  allowShare,
+  displayName,
+  liveSlug,
   onEnded,
   onFailed,
   onJoined,
   onRejoin,
+  onShareStopped,
 }: LiveRoomIdentity & LiveRoomFields & LiveRoomHandlers) {
   const live = useLiveRooms();
   const liveRef = useRef(live);
@@ -61,7 +66,11 @@ export default function LiveRoomBridge({
      chip text and the camera cover flip WITHOUT a remount (the camera
      site-switch is the live case), and the handlers stay fresh. */
   useEffect(() => {
-    liveRef.current?.join({ kind, domain, room }, { title, homePath, homeLabel, chip, coverUp }, { onEnded, onFailed, onJoined, onRejoin });
+    liveRef.current?.join(
+      { kind, domain, room },
+      { title, homePath, homeLabel, chip, coverUp, callView, allowShare, displayName, liveSlug },
+      { onEnded, onFailed, onJoined, onRejoin, onShareStopped },
+    );
   });
 
   useEffect(() => {

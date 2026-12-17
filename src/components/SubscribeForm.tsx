@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { markSubscribed } from "@/lib/meditation-member";
 
 /**
  * The list's front door on the page (flow 1). Posts to /api/subscribe; the
@@ -52,6 +53,10 @@ export default function SubscribeForm({
       });
       const data = (await res.json()) as { ok: boolean; reason?: string; mailed?: boolean };
       if (data.ok) {
+        /* lane/oc-meditation-member (block 978,929): this browser is on the
+           list now — the free-guide popup stops asking and the meditation
+           section shows Love's line instead of the box */
+        markSubscribed();
         if (next) {
           window.location.assign(nextUrl(next));
           return;

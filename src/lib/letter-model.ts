@@ -18,7 +18,7 @@
 /** the directive URL admit rule, copied from letters.ts (admitsDirectiveUrl) */
 const admits = (u: string) => u.startsWith("https://") || (u.startsWith("/") && !u.startsWith("//"));
 
-export type DirectiveKind = "hero" | "section" | "cta";
+export type DirectiveKind = "hero" | "section" | "cta" | "pill" | "img" | "banner";
 
 export interface Directive {
   kind: DirectiveKind;
@@ -29,7 +29,31 @@ export interface Directive {
   href?: string;
   blurb?: string;
   label?: string;
+  /** img / banner: the words a reader hears when the picture cannot show */
+  alt?: string;
+  /** img / banner: where a tap on the picture goes (optional) */
+  link?: string;
 }
+
+/**
+ * Love's pictures (2026-12-10): `!img: /url | alt | link` (in the text, the
+ * width of the words) and `!banner: /url | alt | link` (edge to edge, a
+ * separator between sections). Alt and link are optional; the picture
+ * address and the link follow the directive URL rule (https:// or one
+ * leading slash). A line that breaks the rule is NOT a picture: it stays
+ * plain words, exactly like a bad !cta. letters.ts renders with THIS parse.
+ */
+export function parsePictureDirective(line: string): Directive | null {
+  const m = /^!(img|banner):\s*([^|\s]+)\s*(?:\|([^|]*))?(?:\|([^|]*))?$/.exec(line.trim());
+  if (!m || !admits(m[2])) return null;
+  const alt = (m[3] ?? "").trim();
+  const link = (m[4] ?? "").trim();
+  if (link && !admits(link)) return null;
+  return { kind: m[1] as "img" | "banner", url: m[2], alt, link: link || undefined };
+}
+
+/** the directives that render exactly where their line sits (not in the legacy fixed places) */
+export const isPositional = (d: Directive) => d.kind === "pill" || d.kind === "img" || d.kind === "banner";
 
 /** one line as a directive, or null when letterHtml would treat it as text */
 export function parseDirective(line: string): Directive | null {
@@ -41,7 +65,9 @@ export function parseDirective(line: string): Directive | null {
   if (sec && admits(sec[3].trim()) && (!sec[2].trim() || admits(sec[2].trim())))
     return { kind: "section", title: sec[1].trim(), image: sec[2].trim() || undefined, href: sec[3].trim(), blurb: sec[4].trim() };
   if (c && admits(c[2].trim())) return { kind: "cta", label: c[1].trim(), href: c[2].trim() };
-  return null;
+  const p = /^!pill:\s*([^|]+)\|(.+)$/.exec(t);
+  if (p && admits(p[2].trim())) return { kind: "pill", label: p[1].trim(), href: p[2].trim() };
+  return parsePictureDirective(t);
 }
 
 export type LetterSegment =
@@ -80,7 +106,7 @@ export function directivesOf(model: LetterModel): { hero?: string; cards: Direct
   let cta: Directive | undefined;
   const cards: Directive[] = [];
   for (const s of model.segments) {
-    if (s.kind !== "directive") continue;
+    if (s.kind !== "directive" || isPositional(s.directive)) continue;
     if (s.directive.kind === "hero") hero = s.directive.url;
     else if (s.directive.kind === "section") cards.push(s.directive);
     else cta = s.directive;
@@ -371,4 +397,141 @@ export function applyTextEdit(model: LetterModel, index: number, doc: LetterDoc)
   const segments = model.segments.slice();
   segments[index] = { kind: "text", lines: [...lead, ...r.lines, ...trail] };
   return { ok: true, model: { ...model, segments, touched: true } };
+}
+
+/* ---------- Love's insert buttons (2026-12-10): pictures, links, buttons ---------- */
+
+/** one line of plain words for a directive field: no bars, no line breaks, no stars or brackets */
+function fieldWords(s: string, max = 160): string {
+  return s.replace(/[|\r\n\t]+/g, " ").replace(/[*[\]]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+export const PICTURE_ADDRESS_REFUSAL = "The picture needs an address that starts with https:// or with /. Upload it here, or pick one you uploaded before.";
+
+/** "sunrise_over-the-lake.v2.JPG" → "Sunrise over the lake v2": the alt words, prefilled */
+export function altFromFileName(name: string): string {
+  const base = name.replace(/^.*[\\/]/, "").replace(/\.[a-z0-9]{2,5}$/i, "").replace(/-[A-Za-z0-9]{20,}$/, "");
+  const words = fieldWords(base.replace(/[_.\-]+/g, " ").replace(/^[0-9a-f]{8}\s+/i, ""), 120);
+  return words ? words[0].toUpperCase() + words.slice(1) : "";
+}
+
+export type BuiltLine = { ok: true; line: string } | { ok: false; reason: string };
+
+/** the picture line, or a plain reason. layout "img" = in the text, "banner" = across. */
+export function pictureLine(o: { layout: "img" | "banner"; url: string; alt?: string; link?: string }): BuiltLine {
+  const url = o.url.trim();
+  if (!url || /\s|\|/.test(url) || !admits(url)) return { ok: false, reason: PICTURE_ADDRESS_REFUSAL };
+  const link = (o.link ?? "").trim();
+  if (link && (/\s|\|/.test(link) || !admitsLinkAddress(link))) return { ok: false, reason: LINK_REFUSAL };
+  const alt = fieldWords(o.alt ?? "");
+  const line = `!${o.layout}: ${url} | ${alt}${link ? ` | ${link}` : ""}`;
+  return parsePictureDirective(line) ? { ok: true, line } : { ok: false, reason: PICTURE_ADDRESS_REFUSAL };
+}
+
+/** the pink button line (`!pill:`), or a plain reason */
+export function buttonLine(words: string, href: string): BuiltLine {
+  const label = fieldWords(words, 60);
+  if (!label) return { ok: false, reason: "The button needs a few words on it." };
+  const h = href.trim();
+  if (/\s|\|/.test(h) || !admitsLinkAddress(h)) return { ok: false, reason: LINK_REFUSAL };
+  const line = `!pill: ${label} | ${h}`;
+  return parseDirective(line)?.kind === "pill" ? { ok: true, line } : { ok: false, reason: LINK_REFUSAL };
+}
+
+/** a plain link in the letter's own Markdown: [words](address) */
+export function linkMarkdown(words: string, href: string): BuiltLine {
+  const h = href.trim();
+  if (/\s|\)/.test(h) || !admitsLinkAddress(h)) return { ok: false, reason: LINK_REFUSAL };
+  const w = fieldWords(words, 120) || h;
+  return { ok: true, line: `[${w}](${h})` };
+}
+
+/** what a chip says about a directive line, in plain words */
+export function directiveLabel(d: Directive): string {
+  switch (d.kind) {
+    case "img": return "Picture in the text";
+    case "banner": return "Banner across";
+    case "pill": return "Pink button";
+    case "hero": return "Big picture at the top";
+    case "section": return "Card";
+    case "cta": return "Button at the end";
+  }
+}
+
+/**
+ * Insert a directive line at the cursor of one text block. `before` and
+ * `after` are the block's words on each side of the cursor (the editor cuts
+ * its own document there). The line gets a blank line on each side so it
+ * stands alone, exactly where the cursor was. Refused (with the reason)
+ * when either side cannot be stored faithfully.
+ */
+export function insertLineAt(
+  model: LetterModel,
+  index: number,
+  before: LetterDoc,
+  line: string,
+  after: LetterDoc,
+): { ok: true; model: LetterModel } | { ok: false; reason: string } {
+  const seg = model.segments[index];
+  if (!seg || seg.kind !== "text") return { ok: false, reason: "That part of the letter is not words." };
+  const directive = parseDirective(line);
+  if (!directive) return { ok: false, reason: "That line is not a picture or a button." };
+  const a = docToText(before);
+  if (!a.ok) return a;
+  const b = docToText(after);
+  if (!b.ok) return b;
+  const segments: LetterSegment[] = [
+    ...model.segments.slice(0, index),
+    { kind: "text", lines: [...a.lines, ""] },
+    { kind: "directive", line, directive },
+    { kind: "text", lines: ["", ...b.lines] },
+    ...model.segments.slice(index + 1),
+  ];
+  return { ok: true, model: { ...model, segments, touched: true } };
+}
+
+/** Change one directive line in place (the chip's Change). */
+export function replaceDirectiveAt(model: LetterModel, index: number, line: string): { ok: true; model: LetterModel } | { ok: false; reason: string } {
+  const seg = model.segments[index];
+  const directive = parseDirective(line);
+  if (!seg || seg.kind !== "directive") return { ok: false, reason: "That part of the letter is not a picture or a button." };
+  if (!directive) return { ok: false, reason: "That line is not a picture or a button." };
+  const segments = model.segments.slice();
+  segments[index] = { kind: "directive", line, directive };
+  return { ok: true, model: { ...model, segments, touched: true } };
+}
+
+/** Take one directive line out (the chip's Remove); the words on each side join up again. */
+export function removeDirectiveAt(model: LetterModel, index: number): LetterModel {
+  const seg = model.segments[index];
+  if (!seg || seg.kind !== "directive") return model;
+  const prev = model.segments[index - 1];
+  const next = model.segments[index + 1];
+  const segments = model.segments.slice();
+  if (prev?.kind === "text" && next?.kind === "text") {
+    const tail = [...prev.lines];
+    while (tail.length && blank(tail[tail.length - 1])) tail.pop();
+    const head = [...next.lines];
+    while (head.length && blank(head[0])) head.shift();
+    const lines = tail.length && head.length ? [...tail, "", ...head] : [...tail, ...head];
+    segments.splice(index - 1, 3, { kind: "text", lines: lines.length ? lines : [""] });
+  } else segments.splice(index, 1);
+  return withTextSegment({ ...model, segments, touched: true });
+}
+
+/**
+ * The plain-text twin, for a textarea: put `line` on a line of its own at
+ * the caret (a blank line before and after, never doubled), and give back
+ * the caret just after it.
+ */
+export function insertLineAtCaret(text: string, caret: number, line: string): { text: string; caret: number } {
+  const at = Math.max(0, Math.min(caret, text.length));
+  let head = text.slice(0, at);
+  let tail = text.slice(at);
+  head = head.replace(/[ \t]+$/, "");
+  tail = tail.replace(/^[ \t]+/, "");
+  const lead = head.length === 0 ? "" : head.endsWith("\n\n") ? "" : head.endsWith("\n") ? "\n" : "\n\n";
+  const trail = tail.length === 0 ? "" : tail.startsWith("\n\n") ? "" : tail.startsWith("\n") ? "\n" : "\n\n";
+  const out = head + lead + line + trail + tail;
+  return { text: out, caret: (head + lead + line).length };
 }

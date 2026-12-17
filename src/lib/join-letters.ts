@@ -1,4 +1,4 @@
-import { sendMail, capRemaining, onceWithin, type OutgoingMail } from "@/lib/mail";
+import { sendMail, capRemaining, onceWithin, letterButton, type OutgoingMail } from "@/lib/mail";
 import {
   isSubscribed,
   isOptedOut,
@@ -13,6 +13,7 @@ import { nextReading, DEFAULT_READING_SCHEDULE, type ReadingSchedule } from "@/l
 import { listBookings } from "@/lib/booking-orders";
 import { dueOccurrenceNow } from "@/lib/reading-letters";
 import { letterFor } from "@/lib/pwyc-letters";
+import { readingDoorHtmlFor } from "@/lib/reading-door";
 
 /**
  * TASK-519 (K131, from the Love/Shawnah call) — THE JOIN LETTERS. Before
@@ -130,7 +131,8 @@ function joinSlots(parts: JoinSessionParts, started: boolean): Record<string, st
   return {
     session: `<p style="margin:0 0 1.15em;line-height:1.75;">The session: <b>${esc(parts.session)}</b>.</p>`,
     when: `<p style="margin:0 0 1.15em;line-height:1.75;">${started ? "It opened" : "It begins"} <b>${whenWords(parts.startsAtMs, parts.tz)}</b>.</p>`,
-    link: `<p style="margin:22px 0;"><a href="${escUrl(parts.link)}" style="background:#b4862b;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;">${esc(parts.linkWords)}</a></p>`,
+    /* Love's marks (block 979,231): the site's pink gradient, not the old gold pill */
+    link: letterButton(escUrl(parts.link), esc(parts.linkWords)),
   };
 }
 
@@ -165,6 +167,15 @@ async function consented(email: string, consent: JoinConsent): Promise<boolean> 
   return consent === "not-opted-out" ? !(await isOptedOut(email)) : isSubscribed(email);
 }
 
+/** Lane B (block 978,929): the READING half's copies (consent "list", the
+ *  reading audience) get the reader's signed /reading door at send time.
+ *  The booking half never does: its link is the booking's own room, and its
+ *  address was typed at checkout, not proven by the list. */
+async function doorFor(consent: JoinConsent, mail: OutgoingMail): Promise<OutgoingMail> {
+  if (consent !== "list") return mail;
+  return { ...mail, html: await readingDoorHtmlFor(mail.to, mail.html) };
+}
+
 export type JoinSendResult = "sent" | "skippedCap" | "skippedLate" | "skippedClaimed" | "skippedUnsubscribed";
 
 /** The reminder's ONE send path, one soul at a time. `Date.now()` is
@@ -184,7 +195,7 @@ export async function sendJoinReminder(
   if (!((await capRemaining()) > 0)) return "skippedCap";
   if (!(await consented(email, consent))) return "skippedUnsubscribed";
   if (!(await onceWithin(onceKey, ONCE_WINDOW_MS))) return "skippedClaimed";
-  await sendMail("news", await joinReminderLetter(email, parts));
+  await sendMail("news", await doorFor(consent, await joinReminderLetter(email, parts)));
   return "sent";
 }
 
@@ -201,7 +212,7 @@ export async function sendJoinStart(
   if (!((await capRemaining()) > 0)) return "skippedCap";
   if (!(await consented(email, consent))) return "skippedUnsubscribed";
   if (!(await onceWithin(onceKey, ONCE_WINDOW_MS))) return "skippedClaimed";
-  await sendMail("news", await joinStartLetter(email, parts));
+  await sendMail("news", await doorFor(consent, await joinStartLetter(email, parts)));
   return "sent";
 }
 

@@ -156,7 +156,7 @@ describe("the room page — cameraDoor derives on the same gate as onCameraMxids
     // (block 968,222) forbids ANY key derivation on this page; the same
     // string-pin re-true T-305 itself performed here, intent unchanged.
     expect(PAGE_SRC).toContain(
-      'import { liveRoomName, studioVdoLinks, studioGuestCameraLink } from "@/lib/live"',
+      'import { studioVdoLinks, studioGuestCameraLink } from "@/lib/live"', // Heart Field phase 1: liveRoomName leaves (the secret name, item 5)
     );
   });
 

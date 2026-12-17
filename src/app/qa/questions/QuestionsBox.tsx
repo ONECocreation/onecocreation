@@ -67,7 +67,7 @@ export default function QuestionsBox() {
           <p className="kicker">The Intuitive Q&amp;A</p>
           <h2 className="kit-h2">Thank you</h2>
           <p className="kit-text-quiet">
-            Your question is with Love. A few questions are taken on stage at the end of the month, in a sacred
+            Your question is with Love. A few questions are taken in the Playground at the end of the month, in a sacred
             place of breath and stillness. You can send another any time; this box stays open all month.
           </p>
         </div>
@@ -83,9 +83,11 @@ export default function QuestionsBox() {
   return (
     <>
       <p className="kicker">The Intuitive Q&amp;A</p>
-      <h2 className="kit-h2">Ask your question</h2>
+      {/* Love's mark (via pac, 2026-12-08): the heading reads Submit Q&A,
+          the same words as the button that opens this box (qa-ask.ts). */}
+      <h2 className="kit-h2">Submit Q&amp;A</h2>
       <p className="kit-text-quiet">
-        Once a month, at the end of the month, Love takes a few of these on stage. Send yours ahead, right here.
+        Once a month, at the end of the month, Love takes a few of these in the Playground. Send yours ahead, right here.
       </p>
       <form className="kitx-form-col" onSubmit={send}>
         <Field id="qa-name" name="name" label="Your name (optional)" autoComplete="name" />

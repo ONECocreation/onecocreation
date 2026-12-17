@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { ShareStopReason } from "@/lib/share-arbiter";
 
 /**
  * THE LIVE-ROOM STORE (T-639 BUILD, K184 block 972,965 — the Admiral's
@@ -38,12 +39,29 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
  *
  * The pure transitions below are exported so the repo's no-jsdom test idiom
  * can pin the state machine directly (tests/live-room-dock.test.ts).
+ *
+ * THE ROOM CALL (block 979,634, lane oc-call-pip — pac: "the meeting is
+ * meant to keep the user in it … the video player was supposed to stay
+ * running, in a picture-in-picture kind of focus"). The Heart Field stage
+ * call (and every room/class page on the room template) mounted its
+ * JitsiRoom INSIDE the page (RoomVideoSlot), so a client navigation
+ * unmounted it (api.dispose: the member left the call) and scrolling past
+ * the stage simply scrolled the call away. It now rides this store as a
+ * third kind, "call": the page renders the bridge, the dock holds the ONE
+ * iframe, and the dock restyles it between the stage seat and the corner
+ * (never a reparent: moving an iframe to another DOM parent reloads it).
+ * The call's own settings (member/host view, the share switch, the
+ * name) ride the session's fields (the per-person toolbar show/hide is
+ * its own saved preference, read by the dock through useToolbarPref) — a change is a
+ * patch, pushed into the running call by JitsiRoom's overwriteConfig
+ * effect, never a remount.
  */
 
 export interface LiveRoomIdentity {
   /** "twoway" = JitsiRoom (the guest's own camera/mic, guestView keys);
-   *  "watch" = JitsiViewer (one-way, Guest, the T-448 keys). */
-  kind: "twoway" | "watch";
+   *  "watch" = JitsiViewer (one-way, Guest, the T-448 keys);
+   *  "call" = JitsiRoom with the room stage's callView (member or host). */
+  kind: "twoway" | "watch" | "call";
   domain: string;
   room: string;
 }
@@ -70,6 +88,17 @@ export interface LiveRoomFields {
   chip?: string | null;
   /** the book cover rides over the embed (Love's camera not shown yet) */
   coverUp?: boolean;
+  /** "call" only: the room stage's view — "member" (muted, the safe
+   *  toolbar, the share rules) or "host" (Love). */
+  callView?: "member" | "host";
+  /** "call" only: may members share their screen in this room now. */
+  allowShare?: boolean;
+  /** "call" only: the name the call shows (the page already chose it). */
+  displayName?: string;
+  /** "call" only: the room's slug as /api/live names it — the dock's own
+   *  poll ends the call when the room stops being live while the member
+   *  is on another page (no room page is there to notice). */
+  liveSlug?: string;
 }
 
 /** the owner's own callbacks — the dock calls these when the embed (or the
@@ -80,6 +109,8 @@ export interface LiveRoomHandlers {
   onFailed?: () => void;
   onJoined?: (joined: boolean) => void;
   onRejoin?: () => void;
+  /** "call" only: the member's own share stopped (one sharer at a time) */
+  onShareStopped?: (reason: ShareStopReason) => void;
 }
 
 export interface LiveRoomSession extends LiveRoomIdentity, LiveRoomFields {
@@ -109,8 +140,48 @@ function sameFields(a: LiveRoomFields, b: LiveRoomFields): boolean {
     a.homePath === b.homePath &&
     a.homeLabel === b.homeLabel &&
     (a.chip ?? null) === (b.chip ?? null) &&
-    !!a.coverUp === !!b.coverUp
+    !!a.coverUp === !!b.coverUp &&
+    (a.callView ?? null) === (b.callView ?? null) &&
+    !!a.allowShare === !!b.allowShare &&
+    (a.displayName ?? null) === (b.displayName ?? null) &&
+    (a.liveSlug ?? null) === (b.liveSlug ?? null)
   );
+}
+
+/** patch(): a few fields of the matching LIVE session (the dock's own poll
+ *  keeping the share switch current while no room page is mounted). An
+ *  unchanged result returns the SAME state object; never a remount. */
+export function liveRoomPatch(state: LiveRoomStoreState, identity: LiveRoomIdentity, patch: Partial<LiveRoomFields>): LiveRoomStoreState {
+  const prev = state.session;
+  if (!prev || !sameLiveRoom(prev, identity) || state.phase !== "live") return state;
+  const next = { ...prev, ...patch };
+  return sameFields(prev, next) ? state : { ...state, session: next };
+}
+
+/** the room call is still on for this room — /api/live's own shape, the
+ *  same test ClassroomView's stageLive makes (live AND this room). */
+export function callStillLive(feed: { ok?: boolean; live?: boolean; room?: string | null } | null, slug: string): boolean | null {
+  if (!feed || feed.ok !== true) return null; // unknown: never end a call on a failed read
+  return !!feed.live && feed.room === slug;
+}
+
+/** where the ONE window sits: on the stage seat while enough of it shows
+ *  below the sticky site header (40% of its height), else in the corner.
+ *  `clipTop` trims the part of the seat that is under the header, so the
+ *  call never paints over the menu. */
+export const STAGE_SHOW_FRACTION = 0.4;
+export function liveRoomSeat(
+  rect: LiveRoomRect | null,
+  viewportHeight: number,
+  headerBottom: number,
+): { stage: boolean; clipTop: number } {
+  if (!rect || rect.height <= 0 || viewportHeight <= 0) return { stage: false, clipTop: 0 };
+  const ceiling = Math.max(0, headerBottom);
+  const top = Math.max(rect.top, ceiling);
+  const bottom = Math.min(rect.top + rect.height, viewportHeight);
+  const shown = Math.max(0, bottom - top);
+  if (shown < rect.height * STAGE_SHOW_FRACTION) return { stage: false, clipTop: 0 };
+  return { stage: true, clipTop: Math.max(0, Math.round(ceiling - rect.top)) };
 }
 
 /** join(): idempotent by identity. The SAME live identity with unchanged
@@ -154,6 +225,10 @@ export interface LiveRoomsValue {
   join: (identity: LiveRoomIdentity, fields: LiveRoomFields, handlers: LiveRoomHandlers) => void;
   reportRect: (identity: LiveRoomIdentity, rect: LiveRoomRect) => void;
   detach: (identity: LiveRoomIdentity) => void;
+  /** patch a few fields of the matching live session (never a remount) */
+  update: (identity: LiveRoomIdentity, patch: Partial<LiveRoomFields>) => void;
+  /** the call embed's share-stopped signal, passed through to the owner */
+  shareStoppedFromEmbed: (reason: ShareStopReason) => void;
   /** any end of the room from the guest's side or the embed's own farewell —
    *  phase "left", the rejoin card shows, the owner's onEnded runs. */
   endSession: () => void;
@@ -213,6 +288,14 @@ export function LiveRoomsProvider({ children }: { children: ReactNode }) {
     setState((prev) => liveRoomDetach(prev, identity));
   }, []);
 
+  const update = useCallback((identity: LiveRoomIdentity, patch: Partial<LiveRoomFields>) => {
+    setState((prev) => liveRoomPatch(prev, identity, patch));
+  }, []);
+
+  const shareStoppedFromEmbed = useCallback((reason: ShareStopReason) => {
+    handlersRef.current.onShareStopped?.(reason);
+  }, []);
+
   const endSession = useCallback(() => {
     const cur = stateRef.current;
     if (!cur.session || cur.phase !== "live") return;
@@ -256,6 +339,8 @@ export function LiveRoomsProvider({ children }: { children: ReactNode }) {
       join,
       reportRect,
       detach,
+      update,
+      shareStoppedFromEmbed,
       endSession,
       failSession,
       joinedFromEmbed,
@@ -263,7 +348,7 @@ export function LiveRoomsProvider({ children }: { children: ReactNode }) {
       dismiss,
       dismissIf,
     }),
-    [state, join, reportRect, detach, endSession, failSession, joinedFromEmbed, rejoin, dismiss, dismissIf],
+    [state, join, reportRect, detach, update, shareStoppedFromEmbed, endSession, failSession, joinedFromEmbed, rejoin, dismiss, dismissIf],
   );
 
   return <LiveRoomsContext.Provider value={value}>{children}</LiveRoomsContext.Provider>;

@@ -112,7 +112,8 @@ describe("the Read with Love letter (TASK-126 + TASK-132)", () => {
       const { sendReadWithLoveLetter } = await leadMagnet();
       await sendReadWithLoveLetter("reader@example.com");
       expect(sent[0].html).toContain('href="https://site.example.invalid/reading"');
-      expect(sent[0].html).toContain("Join the reading on the stage");
+      expect(sent[0].html).toContain("Join the reading in the Playground");
+      expect(sent[0].html).not.toContain("the stage"); // Love's marks, block 979,231
       expect(sent[0].html).not.toContain("vdo.onecocreation.com"); // the studio host never rides in the letter
       expect(sent[0].html).not.toContain("?room=");
       expect(sent[0].html).not.toContain("moderator"); // the stage has no moderator seat

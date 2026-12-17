@@ -1,6 +1,6 @@
 "use client";
 
-import { deliveryCopy } from "@/lib/letter-delivery-copy";
+import { deliveryCopy, testCopyWords, testCopyScheduledLine, testCopyRowWords } from "@/lib/letter-delivery-copy";
 import MailTickStatus from "@/components/console/MailTickStatus";
 import { use, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
@@ -53,6 +53,25 @@ interface ApiLetter {
 interface Segment {
   source: string;
   count: number;
+  /** pac's ruling 2026-12-07: the paid-member groups (the route names them);
+   *  Love's groups 2026-12-10: All members and One-week pass holders */
+  group?: "paid" | "members";
+  label?: string;
+  /** who is skipped and why, or why the paid list can't be read */
+  note?: string;
+  unavailable?: boolean;
+}
+
+/** A send's audience in words: "everyone", a door's own word, or a paid
+ *  group's name ("paid:B" stays readable even before the labels load). */
+export function segmentWords(segment: string, labels: Record<string, string> = {}): string {
+  if (segment === "all") return "everyone";
+  if (labels[segment]) return labels[segment];
+  if (segment === "paid:all") return "All paid members";
+  if (segment === "members:all") return "All members";
+  if (segment === "members:pass") return "One-week pass holders";
+  if (segment.startsWith("paid:")) return `paid members, tier ${segment.slice(5)}`;
+  return segment;
 }
 
 /** T-482: the two automatic sends this letter can ride — "" means neither. */
@@ -85,6 +104,8 @@ export interface SendRecord {
   createdAtMs: number;
   /** Love pressed Cancel on it (absent on records written before Cancel existed). */
   cancelled?: boolean;
+  /** a timed test copy to one address (its own list, never the letter's list history) */
+  test?: boolean;
 }
 
 /* ═══════════════ the schedule reads in Mountain Time (the Admiral's pin) ═══════
@@ -123,9 +144,9 @@ export function sendIsChangeable(s: Pick<SendRecord, "sent" | "dropped" | "cance
 }
 
 /** One row of the recent sends list, in words. */
-export function sendRowWords(s: SendRecord): string {
+export function sendRowWords(s: SendRecord, labels: Record<string, string> = {}): string {
   const who = `${s.queued} ${s.queued === 1 ? "person" : "people"}`;
-  const door = s.segment === "all" ? "everyone" : s.segment;
+  const door = segmentWords(s.segment, labels);
   if (s.cancelled) return `Cancelled · ${door} · ${who}${s.sent > 0 ? ` · ${s.sent} sent before it stopped` : ""}`;
   if (s.sent + s.dropped === 0) {
     return s.scheduledFor === "next tick"
@@ -196,7 +217,7 @@ export function sendToReArm(sends: SendRecord[], nowMs: number): SendRecord | nu
   return sends.find((s) => s.sent + s.dropped < s.queued && !pollShouldStop(s.createdAtMs, nowMs, s)) ?? null;
 }
 
-export type TestSendOutcome = { kind: "idle" } | { kind: "sending" } | { kind: "ok"; to: string } | { kind: "err"; reason: string };
+export type TestSendOutcome = { kind: "idle" } | { kind: "sending" } | { kind: "ok"; to: string; at?: string } | { kind: "err"; reason: string };
 
 /** The test button's own line, right beside it — never shared with the
  *  list send's line below (the original miss: one `note` variable served
@@ -209,10 +230,40 @@ export function testSendOutcomeLine(o: TestSendOutcome): string {
     case "sending":
       return "Sending…";
     case "ok":
-      return `Test copy queued for ${o.to}.`;
+      return o.at ? testCopyScheduledLine(o.to, o.at) : `Test copy queued for ${o.to}.`;
     case "err":
       return o.reason;
   }
+}
+
+/** Love's order (2026-12-10): Public, All members, One-week pass holders,
+ *  the three tiers, All paid members. The sign-up doors are not here (they
+ *  sit folded under "More"). Pure, pinned in tests. */
+export function orderPickerRows<T extends { source: string; group?: string }>(segments: T[]): T[] {
+  const rank = (s: T): number => {
+    if (s.source === "all") return 0;
+    if (s.source === "members:all") return 1;
+    if (s.source === "members:pass") return 2;
+    if (s.source === "paid:A") return 3;
+    if (s.source === "paid:B") return 4;
+    if (s.source === "paid:C") return 5;
+    if (s.source === "paid:all") return 6;
+    return s.group ? 7 : -1;
+  };
+  return segments.filter((s) => rank(s) >= 0).sort((a, b) => rank(a) - rank(b));
+}
+
+/** one group's row in plain words: the name, the live count, and who is skipped */
+function SegmentRow({ s, checked, onPick }: { s: Segment; checked: boolean; onPick: () => void }) {
+  const words = s.source === "all" ? "Public: everyone on the list" : s.label ?? s.source;
+  return (
+    <label className={s.group ? "flex flex-wrap items-center gap-2 kit-seg-row" : "flex items-center gap-2"} data-unavailable={s.unavailable ? "" : undefined} style={{ ...field, cursor: "pointer" }}>
+      <input type="radio" name="segment" checked={checked} disabled={s.unavailable} onChange={onPick} />
+      <span className="flex-1">{words}</span>
+      <span style={{ fontSize: ".75rem", color: "var(--muted)" }}>{s.count} {s.count === 1 ? "person" : "people"}</span>
+      {s.note && !s.unavailable && <span className="kit-seg-note">{s.note}</span>}
+    </label>
+  );
 }
 
 const POLL_EVERY_MS = 15_000;
@@ -227,6 +278,9 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
   const [cap, setCap] = useState(100);
   const [segment, setSegment] = useState("all");
   const [testTo, setTestTo] = useState("");
+  // block 976,142: an optional time for the test copy, and the timed test copies on record
+  const [testAt, setTestAt] = useState("");
+  const [testSends, setTestSends] = useState<SendRecord[]>([]);
   const [sendAt, setSendAt] = useState("");
   const [intentNote, setIntentNote] = useState("");
   const [historyUnavailable, setHistoryUnavailable] = useState(false);
@@ -309,6 +363,7 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
         // reloads shows a frozen line that never updates again.
         const sends: SendRecord[] = sendsRes?.ok ? (sendsRes.sends ?? []) : [];
         setRecentSends(sends);
+        setTestSends(sendsRes?.ok ? (sendsRes.testSends ?? []) : []);
         setHistoryUnavailable(!sendsRes?.ok);
         if (!timeEdited.current && intentRes?.intent?.at) {
           setSendAt(isoToMountainInput(intentRes.intent.at));
@@ -380,6 +435,14 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
   const subject = letter?.override?.subject ?? letter?.default?.subject ?? letter?.title ?? "";
   const hasBody = !!(letter?.override?.body ?? letter?.default?.body)?.trim();
   const count = segments.find((s) => s.source === segment)?.count ?? 0;
+  const pickerRows = orderPickerRows(segments);
+  const doorSegments = segments.filter((s) => !s.group && s.source !== "all");
+  const paidSegments = segments.filter((s) => s.group === "paid");
+  const paidUnavailable = paidSegments.find((s) => s.unavailable)?.note;
+  const memberUnavailable = segments.find((s) => s.group === "members" && s.unavailable)?.note;
+  const segmentLabels: Record<string, string> = Object.fromEntries(
+    segments.filter((s) => s.label).map((s) => [s.source, s.label as string]),
+  );
   const confirmed = checked && count > 0;
   const sendAtIso = sendAt ? mountainInputToIso(sendAt) : null;
 
@@ -426,6 +489,10 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
   }, [unqueuedTime]);
 
   async function sendTest() {
+    const at = testAt ? mountainInputToIso(testAt) : null;
+    if (testAt && (!at || Date.parse(at) <= Date.now())) {
+      setTestOutcome({ kind: "err", reason: testCopyWords.past }); return;
+    }
     if (sendingRef.current) return; // one click in flight at a time
     sendingRef.current = true;
     setSending(true);
@@ -434,9 +501,17 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
       const d = await fetch("/api/admin/letters/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key, testTo }),
+        body: JSON.stringify({ key, testTo, at: at ?? undefined }),
       }).then((r) => r.json()).catch(() => null);
-      setTestOutcome(d?.ok ? { kind: "ok", to: testTo } : { kind: "err", reason: d?.reason ?? "test send failed" });
+      setTestOutcome(d?.ok ? { kind: "ok", to: testTo, at: d.scheduledFor } : { kind: "err", reason: d?.reason ?? "test send failed" });
+      if (d?.ok && d.sendId) {
+        // a timed test copy shows right away, with its own Cancel
+        setTestSends((prev) => [
+          { sendId: d.sendId, queued: 1, sent: 0, dropped: 0, segment: "test", scheduledFor: d.scheduledFor, createdAtMs: Date.now(), test: true },
+          ...prev.filter((s) => s.sendId !== d.sendId),
+        ].slice(0, 5));
+        setTestAt("");
+      }
     } finally {
       sendingRef.current = false;
       setSending(false);
@@ -517,10 +592,11 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
         setRowNote({ sendId, text: d?.reason ?? "That did not save. Try again.", err: true });
         return;
       }
-      const rec: SendRecord = { sendId, queued: d.queued, sent: d.sent, dropped: d.dropped, segment: d.segment, scheduledFor: d.scheduledFor, createdAtMs: d.createdAtMs, cancelled: !!d.cancelled };
-      setRecentSends((prev) => prev.map((s) => (s.sendId === sendId ? rec : s)));
+      const rec: SendRecord = { sendId, queued: d.queued, sent: d.sent, dropped: d.dropped, segment: d.segment, scheduledFor: d.scheduledFor, createdAtMs: d.createdAtMs, cancelled: !!d.cancelled, test: !!d.test };
+      if (rec.test) setTestSends((prev) => prev.map((s) => (s.sendId === sendId ? rec : s)));
+      else setRecentSends((prev) => prev.map((s) => (s.sendId === sendId ? rec : s)));
       setRowEdit(null);
-      setRowNote({ sendId, text: action === "cancel" ? "Cancelled. Nobody on the list gets it." : `Moved to ${mountainWords(rec.scheduledFor)}.`, err: false });
+      setRowNote({ sendId, text: action === "cancel" ? (rec.test ? testCopyWords.cancelled : "Cancelled. Nobody on the list gets it.") : `Moved to ${mountainWords(rec.scheduledFor)}.`, err: false });
       if (activeSendId === sendId) {
         if (action === "cancel") {
           setActiveSendId(null);
@@ -599,33 +675,78 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
 
       <SectionHead label="Send me a test" />
       <div style={glassCard}>
+        {/* block 976,143: top to bottom: the address, the time with its label and hint, then the button last */}
         <div className="flex flex-wrap items-center gap-2">
           <input value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="you@example.com" type="email" className="console-field kit-field-sm" style={fieldSm} />
+        </div>
+        <label htmlFor="test-copy-at" className="kit-note" style={{ display: "block", marginTop: 10 }}>{testCopyWords.timeVisibleLabel}</label>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <input id="test-copy-at" type="datetime-local" value={testAt} onChange={(e) => setTestAt(e.target.value)} aria-label={testCopyWords.timeLabel} className="console-field kit-field-sm" style={fieldSm} />
+          <span style={{ fontSize: ".75rem", color: "var(--muted)" }}>Mountain Time</span>
+        </div>
+        <p className="kit-note">{testCopyWords.timeHint}</p>
+        <div className="mt-2">
           <Button sm variant="second" onClick={sendTest} disabled={sending || !testTo.includes("@") || !hasBody}>
-            {testOutcome.kind === "sending" ? "Sending…" : "Send me a test copy"}
+            {testOutcome.kind === "sending" ? "Sending…" : testAt ? testCopyWords.scheduleButton : "Send me a test copy"}
           </Button>
         </div>
         {testOutcome.kind !== "idle" && (
           <p aria-live="polite" className={testOutcome.kind === "err" ? "kit-note kit-note-err" : testOutcome.kind === "ok" ? "kit-note kit-note-ok" : "kit-note"}>{testSendOutcomeLine(testOutcome)}</p>
         )}
+        {testSends.length > 0 && (
+          <ul className="kit-sends-list" data-list="test-sends">
+            {testSends.map((t) => (
+              <li key={t.sendId} className="kit-note">
+                {/* on a phone the words take their own line and Cancel sits under them */}
+                <span className="block sm:inline">{testCopyRowWords(t)}</span>
+                {sendIsChangeable(t) && (
+                  <span className="mt-1 flex flex-wrap gap-2 sm:mt-0 sm:ml-2 sm:inline-flex">
+                    <Button sm variant="second" onClick={() => { setRowNote(null); changeSend(t.sendId, "cancel"); }} disabled={sending}>{testCopyWords.cancelButton}</Button>
+                  </span>
+                )}
+                {rowNote?.sendId === t.sendId && (
+                  <span aria-live="polite" className={rowNote.err ? "kit-note kit-note-err" : "kit-note kit-note-ok"} style={{ display: "block" }}>{rowNote.text}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <SectionHead label="Send to the list" />
       <div style={glassCard}>
-        <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
-          {segments.map((s) => (
-            <li key={s.source}>
-              <label className="flex items-center gap-2" style={{ ...field, cursor: "pointer" }}>
-                <input type="radio" name="segment" checked={segment === s.source} onChange={() => pickSegment(s.source)} />
-                <span className="flex-1">{s.source === "all" ? "All: the whole list" : s.source}</span>
-                <span style={{ fontSize: ".75rem", color: "var(--muted)" }}>{s.count} {s.count === 1 ? "person" : "people"}</span>
-              </label>
+        {/* Love's picker (2026-12-10): plain-word groups first, the sign-up doors folded away below */}
+        <ul className="kit-seg-list" data-picker="groups">
+          {pickerRows.map((s, n) => (
+            <li key={s.source} data-segment={s.source}>
+              {s.group === "members" && pickerRows[n - 1]?.group !== "members" && memberUnavailable && (
+                <p className="kit-note kit-note-err kit-seg-block" role="status">{memberUnavailable} The member groups cannot be sent to.</p>
+              )}
+              {s.group === "paid" && pickerRows[n - 1]?.group !== "paid" && (
+                <p className="kit-note kit-seg-group" data-group="paid">
+                  <b>Paid members</b> (monthly memberships, on the letters list)
+                  {paidUnavailable && <span className="kit-note kit-note-err kit-seg-block" role="status">{paidUnavailable} These groups cannot be sent to.</span>}
+                </p>
+              )}
+              <SegmentRow s={s} checked={segment === s.source} onPick={() => pickSegment(s.source)} />
             </li>
           ))}
-          {segments.length === 0 && (
-            <li style={{ fontSize: ".75rem", color: "var(--muted)" }}>no subscriber vault configured. The list is unreadable here</li>
-          )}
         </ul>
+        {doorSegments.length > 0 && (
+          <details className="mt-2 kit-seg-more" data-picker="doors" open={doorSegments.some((s) => s.source === segment) || undefined}>
+            <summary className="kit-note">More: by where they signed up</summary>
+            <ul className="kit-seg-list">
+              {doorSegments.map((s) => (
+                <li key={s.source} data-segment={s.source}>
+                  <SegmentRow s={s} checked={segment === s.source} onPick={() => pickSegment(s.source)} />
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {segments.length === 0 && (
+          <p className="kit-note">no subscriber vault configured. The list is unreadable here</p>
+        )}
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input type="datetime-local" value={sendAt} onChange={(e) => pickTime(e.target.value)} aria-label="Send time, Mountain Time" className="console-field kit-field-sm" style={fieldSm} />
@@ -674,7 +795,7 @@ export default function LetterSendPanel({ params }: { params: Promise<{ key: str
           <ul className="kit-sends-list">
             {recentSends.map((s) => (
               <li key={s.sendId} className="kit-note">
-                <span>{sendRowWords(s)}</span>
+                <span>{sendRowWords(s, segmentLabels)}</span>
                 {sendIsChangeable(s) && rowEdit?.sendId !== s.sendId && (
                   <span className="ml-2 inline-flex flex-wrap gap-2">
                     <Button sm variant="second" onClick={() => { setRowNote(null); setRowEdit({ sendId: s.sendId, mode: "time", value: s.scheduledFor === "next tick" ? "" : isoToMountainInput(s.scheduledFor) }); }} disabled={sending}>Change time</Button>

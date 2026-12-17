@@ -5,19 +5,30 @@ import { headers } from "next/headers";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import ClassroomView from "@/components/rooms/ClassroomView";
+import { RecordingLine } from "@/components/rooms/RoomRecording";
 import { ROOMS } from "@/lib/matrix-rooms";
 import { rosterForRequest } from "@/lib/matrix";
 import { getPin } from "@/lib/room-pins";
 import { getSiteConfig } from "@/lib/site-config";
-import { liveRoomName, studioVdoLinks, studioGuestCameraLink } from "@/lib/live";
+import { classesDoor } from "@/lib/classes";
+import { studioVdoLinks, studioGuestCameraLink } from "@/lib/live";
+import { liveCallRoomName } from "@/lib/live-call-name";
+import { memberRoomName } from "@/lib/member-call-name";
+import { chatLabel } from "@/lib/call-name";
+import { operatorFromCookieHeader } from "@/lib/operator-auth";
+import { SPACE_NAME } from "@/lib/identity-config";
+import { memberShareFor } from "@/lib/site-config";
 import { getStudioDoc } from "@/lib/studio/roster";
 import { studioSceneKind, type StudioSceneId } from "@/lib/studio/scenes";
 import { sessionsFromCookieHeader } from "@/lib/member-auth";
 import { tierForSubject } from "@/lib/member-tier";
 import { TIERS } from "@/lib/entitlement";
 import { roomGate } from "@/lib/room-access";
+import { recordingsEnabled } from "@/lib/recordings";
 import { READING_ROOM_SLUG } from "@/lib/reading-room";
 import { nextReading, DEFAULT_READING_SCHEDULE, type ReadingSchedule } from "@/lib/reading-schedule";
+import { RoomClassArchiveView } from "@/components/rooms/RoomClassArchive";
+import { forView, listClasses } from "@/lib/class-archive";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +80,7 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
    * handed down as plain props. Without this the toggle in RoomVideoSlot
    * would be cosmetic — there would be nothing to embed. */
   const switches = await getSiteConfig();
+  const classesHref = classesDoor(switches);
 
   /* TASK-387: this room's own chat switch, off the SAME `switches` read
    * above -- zero new server fetch. Absent slug or absent map reads as
@@ -91,14 +103,40 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
    * feed derives) and threaded down as plain props; without this the video
    * slot would show the embed to a signed-out visitor while the chat below
    * rightly shows the sign-in door. */
-  const session = sessionsFromCookieHeader((await headers()).get("cookie"))[0] ?? null;
+  const cookieHeader = (await headers()).get("cookie");
+  const session = sessionsFromCookieHeader(cookieHeader)[0] ?? null;
   const visitorTier = session ? await tierForSubject(`${session.handle}@${session.space}`) : null;
-  const door = roomGate(room.minTier, { signedIn: !!session, tier: visitorTier });
+  /* Heart Field phase 1 (item 1): Love hosts from HERE. An operator session
+     (the same seat every /a page and /api/admin/* route checks) sees the
+     room open whatever her member tier, gets the host controls, and joins
+     the call in the host view. */
+  const isHost = !!operatorFromCookieHeader(cookieHeader);
+  const door = isHost ? "open" : roomGate(room.minTier, { signedIn: !!session, tier: visitorTier });
+  /* Heart Field phase 1 (item 5): the call's name is derived from the
+     server secret (live-call-name.ts) and handed ONLY to a visitor the
+     room admits — a signed-out or lower-tier visitor's page never carries
+     it. (Before: `liveRoomName(slug)`, a guessable name, rode every
+     visitor's HTML.) */
+  const liveRoom = door === "open" ? liveCallRoomName(SPACE_NAME, slug) : undefined;
+  /* item 6: the name the call shows — the member's chosen name, never an
+     email (member-call-name.ts / call-name.ts). */
+  const callName = session ? await memberRoomName(session) : isHost ? "Host" : undefined;
+  /* item 4: may members share their screen here (the saved per-room switch,
+     else the room's default — off). */
+  const memberShare = memberShareFor(switches.rooms, slug);
   /* TASK-236 (0018.06.23 a₿): the SAME signedIn/tier feed the after-hours
    * door's own gate (AfterHoursDoor, a Stage region) — its target room is a
    * DIFFERENT room than this one, so it can't reuse `door` above; it reuses
    * roomGate itself with these two threaded down instead. */
   const doorPackage = room.minTier === "all" ? null : TIERS[room.minTier].name;
+
+  /* block 979,318 (lane oc-jibri-record): the red ● Recording line and
+   * Love's Record / Stop. OFF (not rendered at all) until the three
+   * RECORDINGS_* env vars exist; then the line shows to whoever can see this
+   * room's call (door open, which includes the host), and Record / Stop
+   * lives in Love's Host card (round 2, pac's mark on pair 14). Both key on
+   * the SAME secret call name the embed attaches to the recording bus. */
+  const recordingOn = recordingsEnabled() && !!liveRoom;
 
   /* TASK-184 · the 429 hunt: ONE roster/presence read per open, taken
    * SERVER-SIDE with the bot's own seat (matrix.ts's roomRoster via
@@ -110,6 +148,8 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
    * room is closed to costs the homeserver NOTHING (no read, roster null).
    * A 429 answer renders honest words in RoomPresence, never a blank room. */
   const roster = door === "open" ? await rosterForRequest(room.id) : null;
+  /* the class archive (pac, 2026-12-08): read only behind an open door */
+  const classes = door === "open" ? (await listClasses(slug)).map((c) => forView(c)) : [];
 
   /* TASK-245: the same pass-through shape as jitsiDomain/liveRoom above —
    * the Stage's video slot needs the meeting rail to know which studio to
@@ -209,16 +249,35 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
     }
   }
 
+  /* Heart Field phase 1 (item 6): the roster rides to the browser with every
+     display name already passed through the never-an-email rule, so a name
+     the old login set (an email address) never ships in the page data
+     either. The raw roster stays server-side for the studio matching above. */
+  const safeRoster =
+    roster && roster.ok
+      ? {
+          ...roster,
+          names: Object.keys(roster.joined).map((m) => chatLabel(roster.joined[m].display_name || null, m)),
+          joined: Object.fromEntries(
+            Object.entries(roster.joined).map(([m, info]) => [m, { ...info, display_name: chatLabel(info.display_name || null, m) }]),
+          ),
+        }
+      : roster;
+
   return (
     <main className="mgmt-ground">
       <SiteHeader />
       <section className="mgmt-wrap mgmt-body" style={{ maxWidth: 1080 }}>
         <header className="mgmt-head">
-          <p className="mgmt-eyebrow">
-            <Link href="/classes" style={{ color: "inherit" }}>Classes &amp; Community</Link>
-          </p>
+          {/* block 976,021: the link back hides while Classes is off; the room title stays */}
+          {classesHref && (
+            <p className="mgmt-eyebrow">
+              <Link href={classesHref} style={{ color: "inherit" }}>Classes &amp; Community</Link>
+            </p>
+          )}
           <h1 className="mgmt-title">{room.title}</h1>
         </header>
+        {recordingOn && liveRoom && <RecordingLine slug={slug} liveRoom={liveRoom} />}
         <ClassroomView
           slug={slug}
           alias={room.id}
@@ -226,16 +285,22 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
           kind={room.kind}
           pin={pin}
           jitsiDomain={switches.meeting.jitsiDomain}
-          liveRoom={liveRoomName(slug)}
+          liveRoom={liveRoom}
+          displayName={callName}
+          callView={isHost ? "host" : "member"}
+          recordingOn={recordingOn}
+          memberShare={memberShare}
+          directCallUrl={isHost && liveRoom ? `https://${switches.meeting.jitsiDomain}/${liveRoom}` : null}
           door={door}
           doorPackage={doorPackage}
-          roster={roster}
+          roster={safeRoster}
           rail={switches.meeting.rail}
           vdoHost={switches.meeting.vdoHost}
           studioRoom={studioVdo.room}
           onCameraMxids={onCameraMxids}
           stageMxids={stageMxids}
           cameraDoor={cameraDoor}
+          lessonPathClasses={<RoomClassArchiveView slug={slug} classes={classes} nowMs={reading?.asOfMs ?? readNow()} />}
           fullScene={fullScene}
           fullSceneShowTitle={fullSceneShowTitle}
           fullSceneStartsAt={fullSceneStartsAt}
@@ -249,4 +314,9 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
       <SiteFooter />
     </main>
   );
+}
+
+/* the class archive's clock, kept out of RoomPage's body (the purity rule above) */
+function readNow(): number {
+  return Date.now();
 }

@@ -78,11 +78,36 @@ describe("the class door picker — every room, grouped, the Commons first", () 
 });
 
 describe("/live — whichever room is live, any kind, embeds", () => {
-  it("a live COMMUNITY room (the Commons) mounts the Jitsi embed", async () => {
+  /* Heart Field phase 1 (item 8, pac's ruling 2026-12-08): the embed now
+     follows the room's own gate — a signed-in member the room admits. */
+  it("a live COMMUNITY room (the Commons) mounts the Jitsi embed for a signed-in member", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/member-auth", async (orig) => ({
+      ...(await orig<typeof import("@/lib/member-auth")>()),
+      sessionsFromCookieHeader: () => [{ token: "t", handle: "ada", space: "onecocreation" }],
+    }));
+    vi.doMock("@/lib/member-tier", async (orig) => ({
+      ...(await orig<typeof import("@/lib/member-tier")>()),
+      tierForSubject: async () => null,
+    }));
+    try {
+      const LivePage = (await import("@/app/live/page")).default;
+      const html = renderToStaticMarkup(await LivePage());
+      expect(html).toContain("opening the room"); // JitsiRoom's first-paint state — the embed mounted
+      expect(html).toContain("/rooms/heart-field"); // the door leads to the room's own Stage
+    } finally {
+      vi.doUnmock("@/lib/member-auth");
+      vi.doUnmock("@/lib/member-tier");
+      vi.resetModules();
+    }
+  });
+
+  it("signed out: the door, never the embed (the public /live gap, closed)", async () => {
     const LivePage = (await import("@/app/live/page")).default;
     const html = renderToStaticMarkup(await LivePage());
-    expect(html).toContain("opening the room"); // JitsiRoom's first-paint state — the embed mounted
-    expect(html).toContain("/rooms/heart-field"); // the door leads to the room's own Stage
+    expect(html).not.toContain("opening the room");
+    expect(html).not.toContain("onecocreation-heart-field");
+    expect(html).toContain("/rooms/heart-field");
   });
 });
 

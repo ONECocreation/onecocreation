@@ -103,8 +103,10 @@ describe("StageView — pass-through only (TASK-184: the Video layout won; the S
 describe("source-level pins", () => {
   it("/live/page.tsx calls the ONE liveRoomName() helper — never a second derivation", async () => {
     const src = await fs.readFile(path.join(process.cwd(), "src/app/live/page.tsx"), "utf8");
-    expect(src).toContain('liveRoomName } from "@/lib/live"');
-    expect(src).toMatch(/liveRoomName\(state\.room!\)/);
+    // Heart Field phase 1 (item 5): the call name is the SECRET one now —
+    // still ONE derivation (live-call-name.ts), never a second invention
+    expect(src).toContain('import { liveCallRoomName } from "@/lib/live-call-name"');
+    expect(src).toMatch(/liveCallRoomName\(SPACE_NAME, state\.room!\)/);
   });
 
   it("the room page calls the ONE liveRoomName() helper too", async () => {
@@ -115,9 +117,10 @@ describe("source-level pins", () => {
     // (block 968,222) forbids ANY key derivation on this page; the same
     // string-pin re-true T-305 itself performed here, intent unchanged.
     expect(src).toContain(
-      'import { liveRoomName, studioVdoLinks, studioGuestCameraLink } from "@/lib/live"',
+      'import { studioVdoLinks, studioGuestCameraLink } from "@/lib/live"', // Heart Field phase 1: liveRoomName leaves (the secret name, item 5)
     );
-    expect(src).toMatch(/liveRoomName\(slug\)/);
+    // Heart Field phase 1 (item 5): the secret, gated derivation
+    expect(src).toMatch(/liveCallRoomName\(SPACE_NAME, slug\)/);
   });
 
   it("RoomVideoSlot.tsx never imports live.ts directly (server-only chain)", async () => {

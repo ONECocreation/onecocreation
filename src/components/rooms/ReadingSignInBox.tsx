@@ -249,9 +249,13 @@ export interface ReadingSignInCardProps {
    *  keeps #sign-up) and its own heading card chrome stays the same. */
   embedded?: boolean;
   onVerified?: (result: { handle: string; space: string; outcome: SignInOutcome }) => void;
+  /** lane/oc-reading-popup-home (block 978,214): the home page's box wears
+   *  Love's own ask as the card heading ("Please login" / "No login? Just
+   *  one more step"). Absent = today's headings, so /reading is unchanged. */
+  heading?: string;
 }
 
-export function ReadingSignInCard({ member, justJoined, initialStep = "email", mode = "sign-up", embedded = false, onVerified }: ReadingSignInCardProps) {
+export function ReadingSignInCard({ member, justJoined, initialStep = "email", mode = "sign-up", embedded = false, onVerified, heading }: ReadingSignInCardProps) {
   const signInMode = mode === "sign-in";
   const cardId = embedded ? undefined : "sign-up";
   const [step, setStep] = useState<"email" | "code">(initialStep);
@@ -327,7 +331,7 @@ export function ReadingSignInCard({ member, justJoined, initialStep = "email", m
   return (
     <Card id={cardId} className="kit-signup">
       <div className="kit-stack">
-        <h2 className="kit-h2">{signInMode ? SIGN_IN_HEADING : BOX_HEADING}</h2>
+        <h2 className="kit-h2">{heading ?? (signInMode ? SIGN_IN_HEADING : BOX_HEADING)}</h2>
         <p className="kit-text-quiet">{signInMode ? SIGN_IN_QUIET_LINE : BOX_QUIET_LINE}</p>
       </div>
 

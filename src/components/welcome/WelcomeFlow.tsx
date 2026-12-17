@@ -9,9 +9,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import useMemberSession from "@/hooks/useMemberSession";
 import { cartridge } from "@/brand/cartridge";
+import { CLASSES_URL, HEART_FIELD_URL } from "@/lib/classes";
+import { useClassesDoor } from "@/lib/use-classes-door";
 import { continueLabel } from "@/components/door/door-machine";
-import Field from "@/components/kit/Field";
-import Button from "@/components/kit/Button";
+import NameClaimField from "@/components/me/NameClaimField";
 
 /**
  * /welcome — WHAT'S YOURS NOW (TASK-185 Phase B, the Admiral's ruling 1,
@@ -52,6 +53,13 @@ import Button from "@/components/kit/Button";
  * same as the doors already show it. A successful save clears the form and
  * lights the star on the member's next `/me` visit (ConstellationCard's own
  * fetch, unedited here).
+ *
+ * Block 979,3xx (pac: "it should be a cohesive easy process"): the claim
+ * form here is now the SAME `NameClaimField` the /me constellation card
+ * opens in place — the door's live availability check as you type, the
+ * door's rules (3-20 characters, the reserved list) and words, the same
+ * PUT. The constellation no longer sends anyone here to name themselves;
+ * this page keeps the field for a member who lands here first.
  */
 
 /** Love's welcome photo — her hands, sent by email. `null` until it lands:
@@ -69,11 +77,14 @@ const shell: React.CSSProperties = {
  *  them by position (item 2, "one after another"). */
 const DOORS = [
   { icon: "🕊️", t: "Book your discovery call", w: "credited toward your first session", href: "/book/discovery-call" },
-  { icon: "💗", t: "Step into The Heart Field", w: "the free circle, open to every member", href: "/classes" },
+  { icon: "💗", t: "Step into The Heart Field", w: "the free circle, open to every member", href: CLASSES_URL },
   { icon: "🌙", t: "Wander the store", w: "meditations, sessions, wares", href: "/store" },
 ] as const;
 
 export default function WelcomeFlow({ next = null }: { next?: string | null }) {
+  /* block 976,021: the Heart Field door asks classesDoor(); Classes OFF
+     sends it to the room its own words name. */
+  const classesHref = useClassesDoor();
   const { member: session, checked } = useMemberSession();
   /* the known-by name (the door's own rule): an email member is greeted by
      who they ARE once the name is claimed, never by the mailbox */
@@ -82,9 +93,8 @@ export default function WelcomeFlow({ next = null }: { next?: string | null }) {
      accountName — null until the profile fetch resolves, so the claim
      form never flashes on then off while that first answer is in flight. */
   const [accountName, setAccountName] = useState<string | null>(null);
-  const [nameWish, setNameWish] = useState("");
-  const [claiming, setClaiming] = useState(false);
-  const [claimError, setClaimError] = useState<string | null>(null);
+  /* whether a call-me name is already chosen — the claim keeps it */
+  const [hasCallMe, setHasCallMe] = useState(false);
   /* the walking shine (item 2): one door lit at a time, one after another.
      prefers-reduced-motion holds all three lit, still, no interval. */
   const [walkIdx, setWalkIdx] = useState(0);
@@ -100,42 +110,18 @@ export default function WelcomeFlow({ next = null }: { next?: string | null }) {
         const known = p?.displayName || p?.accountName;
         if (p?.ok && known) setKnownBy(known);
         if (p?.ok) setAccountName(p.accountName ?? "");
+        if (p?.ok) setHasCallMe(!!p.displayName);
       })
       .catch(() => {});
   }, [session]);
 
-  /* D5 (the Admiral, block 967,926): the same claim-write pattern
-     DoorSheet.tsx/SignInCard.tsx already use — accountName and displayName
-     both set to the same trimmed value — now guarded server-side by the
-     SET…NX reservation. A 409 comes back with `reason` set to the exact
-     wording those doors already surface ("That name is taken. Try
-     another." — block 968,624). A retry of THIS member's own already-
-     claimed name never 409s (profile/route.ts's `decideNameClaim`). */
-  async function claimAccountName(ev: React.FormEvent) {
-    ev.preventDefault();
-    const want = nameWish.trim();
-    if (!want || claiming) return;
-    setClaiming(true);
-    setClaimError(null);
-    try {
-      const res = await fetch("/api/member/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accountName: want, displayName: want }),
-      });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; reason?: string; accountName?: string } | null;
-      if (!res.ok || !data?.ok) {
-        setClaimError(data?.reason ?? "That name couldn't be claimed. Try another.");
-        return;
-      }
-      setAccountName(data.accountName ?? want);
-      setKnownBy(data.accountName ?? want);
-      setNameWish("");
-    } catch {
-      setClaimError("couldn't reach the server — try again");
-    } finally {
-      setClaiming(false);
-    }
+  /* D5 (the Admiral, block 967,926): the claim write now lives in the
+     shared NameClaimField (name-claim.ts) — the same PUT the doors make,
+     guarded server-side by the SET…NX reservation; a 409's reason ("That
+     name is taken. Try another.") shows inline under the field. */
+  function claimed(r: { accountName: string; displayName?: string }) {
+    setAccountName(r.accountName);
+    setKnownBy(r.displayName || knownBy || r.accountName);
   }
 
   useEffect(() => {
@@ -215,24 +201,13 @@ export default function WelcomeFlow({ next = null }: { next?: string | null }) {
               here for exactly this reason. Key members already claimed
               their @tag at the door, so this never renders for them. */}
           {session.space === "email" && accountName === "" && (
-            <form onSubmit={claimAccountName} style={{ display: "grid", gap: 10, margin: "16px 0 4px", textAlign: "left" }}>
-              <p style={{ fontSize: ".8rem", color: "var(--ink-body)", margin: 0 }}>
+            <div style={{ margin: "16px 0 4px", textAlign: "left" }}>
+              <p style={{ fontSize: ".8rem", color: "var(--ink-body)", margin: "0 0 8px" }}>
                 Claim your own <b>@onecocreation</b> name — yours, once you save it.
               </p>
-              <Field
-                id="welcome-account-name"
-                label="Your community name"
-                placeholder="yourname"
-                value={nameWish}
-                onChange={(e) => { setNameWish(e.target.value); setClaimError(null); }}
-                error={claimError ?? undefined}
-                disabled={claiming}
-                maxLength={24}
-              />
-              <Button type="submit" variant="main" sm disabled={claiming || nameWish.trim().length < 2}>
-                {claiming ? "saving…" : "claim your name"}
-              </Button>
-            </form>
+              <NameClaimField id="welcome-account-name" alsoCallMe={!hasCallMe}
+                onClaimed={claimed} submitLabel="claim your name" />
+            </div>
           )}
 
           {/* the walking shine (item 2): the same border-beam recipe the
@@ -247,7 +222,7 @@ export default function WelcomeFlow({ next = null }: { next?: string | null }) {
           `}</style>
           <div style={{ display: "grid", gap: 10, margin: "18px 0 0", textAlign: "left" }}>
             {DOORS.map((d, i) => (
-              <Link key={d.t} href={d.href}
+              <Link key={d.t} href={d.href === CLASSES_URL ? (classesHref ?? HEART_FIELD_URL) : d.href}
                 className={`card shine-hover${reducedMotion || i === walkIdx ? " shine-walk" : ""}`}
                 /* overflow visible: .card clips at its padding box, and the
                    shine rim rides 1.5px OUTSIDE it — clipped, the light never

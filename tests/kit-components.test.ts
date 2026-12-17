@@ -41,7 +41,12 @@ describe("kit.css — Button never wraps its label (R-071), every variant", () =
     for (const cls of [".kit-btn-main", ".kit-btn-second", ".kit-btn-quiet", ".kit-btn-sm"]) {
       expect(css, `${cls} missing from kit.css`).toContain(cls);
     }
-    expect(css).not.toMatch(/\.kit-btn[^{]*\{[^}]*white-space:\s*normal/);
+    /* block 980,0xx: THE FIT RULE is the one named exception (a label wider
+       than its whole row wraps INSIDE the button rather than spill out of it,
+       pinned in tests/class-page-template.test.ts); nothing else re-declares it */
+    const fit = /\/\* THE FIT RULE \(above\) \*\/\s*white-space:normal;[^;]*;[^;]*;min-width:fit-content;max-width:100%;box-sizing:border-box;/g;
+    expect(css.match(fit)).toHaveLength(2); // .kit-btn-main and .kit-btn-second, nothing else
+    expect(css.replace(fit, "")).not.toMatch(/\.kit-btn[^{]*\{[^}]*white-space:\s*normal/);
   });
 
   it("the stack law: .kit-btn-row is a flex-wrap row (no wrapping media query needed — flex-wrap + nowrap items stack on their own)", async () => {

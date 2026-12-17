@@ -361,13 +361,32 @@ describe("the design-drift theme contract — kit.css carries exactly the RULED 
        T-603 (K182, the Desk's A on card 971566) adds two more stems for the
        Q&A questions: kitx-form (the -col form column) and kitx-qa (the
        -rows/-answered/-panel/-quote/-count/-show/-toggle/-actions/-stage
-       rules) - kit.css, tokens only. */
+       rules) - kit.css, tokens only.
+       Block 979,231 (pac: sort and filter the People room) adds one stem,
+       kitx-people (the /a/people table, its filters and sort arrows) -
+       kit.css, tokens only.
+       Love's marks (block 979,231; T-640 R1, ruled C at desk card 972830)
+       add one stem: kitx-day (the -stack end cell of the reading day's Q&A
+       row, Join/Unlock over Submit Q&A) - kit.css, layout only.
+       The class archive (pac, 2026-12-08) adds three stems: kitx-class
+       (the room's Coming up / Past classes / class page rules), kitx-classes
+       (the room section) and kitx-desk (Love's Classes & replays card in
+       /a/studio) - kit.css, tokens only.
+       Love's letter tools (2026-12-10) add two stems: kitx-insert (the
+       Insert picture / link / button panel and its bar) and kitx-chipcard
+       (a picture or pink button shown as itself in the letter editor) -
+       kit.css, tokens only. */
     expect(unique).toEqual(
       [
         ".kitx-actions",
         ".kitx-balanced",
         ".kitx-block",
         ".kitx-chip",
+        ".kitx-chipcard",
+        ".kitx-class",
+        ".kitx-classes",
+        ".kitx-day",
+        ".kitx-desk",
         ".kitx-even",
         ".kitx-flow",
         ".kitx-form",
@@ -375,9 +394,11 @@ describe("the design-drift theme contract — kit.css carries exactly the RULED 
         ".kitx-ground",
         ".kitx-group",
         ".kitx-host",
+        ".kitx-insert",
         ".kitx-letter",
         ".kitx-mark",
         ".kitx-pane",
+        ".kitx-people",
         ".kitx-photo",
         ".kitx-player",
         ".kitx-qa",

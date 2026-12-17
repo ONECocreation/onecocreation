@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button, Field } from "@/components/kit";
 import LetterCanvas from "@/components/letters/LetterCanvas";
 import { CONSOLE_CHROME } from "@/lib/console";
-import { applyTextEdit, parseLetter, serializeLetter, withTextSegment, type LetterDoc, type LetterModel } from "@/lib/letter-model";
+import { applyTextEdit, insertLineAt, parseLetter, removeDirectiveAt, replaceDirectiveAt, serializeLetter, withTextSegment, type LetterDoc, type LetterModel } from "@/lib/letter-model";
 import { isDrafted } from "@/lib/letters-drafts";
 
 /**
@@ -45,7 +45,13 @@ export default function LetterEditPage({ params }: { params: Promise<{ key: stri
   const [note, setNote] = useState<{ kind: "ok" | "err" | "info"; text: string } | null>(null);
   const [copy, setCopy] = useState<{ canCopy: boolean; to: string | null } | null>(null);
   const [copyNote, setCopyNote] = useState<{ kind: "ok" | "err" | "info"; text: string } | null>(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
+  /* Love's ask (2026-12-10): the letter as the inbox gets it stays in view while she writes */
+  const [previewOpen, setPreviewOpen] = useState(true);
+  /* pictures and buttons change the blocks around them: an undo list of whole
+     letters (the words' own typing undo lives inside each block, Ctrl+Z) */
+  const [history, setHistory] = useState<LetterModel[]>([]);
+  const [generation, setGeneration] = useState(0);
+  const [insertNote, setInsertNote] = useState("");
   const [previewHtml, setPreviewHtml] = useState("");
 
   const load = useCallback(() => {
@@ -123,6 +129,52 @@ export default function LetterEditPage({ params }: { params: Promise<{ key: stri
     } else {
       setProblems((p) => ({ ...p, [index]: r.reason }));
     }
+  }
+
+  /** a picture / button / link change to the blocks: remember the letter before it, so Undo can bring it back */
+  function restructure(next: LetterModel) {
+    const cur = modelRef.current;
+    if (cur) setHistory((h) => [...h.slice(-19), cur]);
+    modelRef.current = next;
+    setModel(next);
+    setProblems({});
+    setGeneration((g) => g + 1);
+    setDirty(true);
+    setNote(null);
+    setInsertNote("");
+  }
+
+  function onInsertLine(index: number, before: LetterDoc, line: string, after: LetterDoc) {
+    const cur = modelRef.current;
+    if (!cur) return;
+    const r = insertLineAt(cur, index, before, line, after);
+    if (r.ok) restructure(r.model);
+    else setInsertNote(r.reason);
+  }
+
+  function onChangeLine(index: number, line: string) {
+    const cur = modelRef.current;
+    if (!cur) return;
+    const r = replaceDirectiveAt(cur, index, line);
+    if (r.ok) restructure(r.model);
+    else setInsertNote(r.reason);
+  }
+
+  function onRemoveLine(index: number) {
+    const cur = modelRef.current;
+    if (cur) restructure(removeDirectiveAt(cur, index));
+  }
+
+  function undo() {
+    const prev = history[history.length - 1];
+    if (!prev) return;
+    setHistory((h) => h.slice(0, -1));
+    modelRef.current = prev;
+    setModel(prev);
+    setProblems({});
+    setGeneration((g) => g + 1);
+    setDirty(true);
+    setInsertNote("");
   }
 
   function addWords() {
@@ -226,8 +278,14 @@ export default function LetterEditPage({ params }: { params: Promise<{ key: stri
           <>
             <p className="kicker">{title}</p>
             <Field id="letter-subject" label="Subject" value={subject} onChange={(e) => { setSubject(e.target.value); setDirty(true); setNote(null); }} />
-            <LetterCanvas model={model} seeded={letter.kind === "seeded"} onEdit={onEdit} problems={problems} onAddWords={addWords} />
-            {!/^\s*!(hero|section|cta):/m.test(body) && (
+            <div className="kitx-insert-undo">
+              <p className="kit-note">Click in the words, then press Picture, Link or Button to put one right there.</p>
+              <Button sm variant="second" onClick={undo} disabled={history.length === 0} title="Undo the last picture or button change">Undo</Button>
+            </div>
+            {insertNote && <p className="kit-note kit-note-err" role="alert">{insertNote}</p>}
+            <LetterCanvas model={model} seeded={letter.kind === "seeded"} onEdit={onEdit} problems={problems} onAddWords={addWords}
+              onInsertLine={onInsertLine} onChangeLine={onChangeLine} onRemoveLine={onRemoveLine} generation={generation} />
+            {!/^\s*!(hero|section|cta|img|banner):/m.test(body) && (
               <p className="kit-note">
                 This letter has no picture, cards or button, so the mail uses the plain shell. Open the inbox check below to see it exactly.
               </p>

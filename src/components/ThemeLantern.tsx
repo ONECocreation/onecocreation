@@ -32,7 +32,7 @@ export default function ThemeLantern() {
       className="theme-sun"
       onClick={flip}
       aria-label={shadesOn ? "shades off — let there be light" : "easy on the eyes? shades on"}
-      title="easy on the eyes?"
+      title="Wazzzup?!"
     >
       <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
         {/* rays */}

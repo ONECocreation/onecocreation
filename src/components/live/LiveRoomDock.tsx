@@ -9,7 +9,9 @@ import Sheet from "@/components/Sheet";
 import JitsiRoom from "@/components/booking/JitsiRoom";
 import JitsiViewer from "@/components/reading/JitsiViewer";
 import { READING_COVER_SRC } from "@/lib/reading-cover";
-import { useLiveRooms } from "./LiveRoomContext";
+import { memberShareFor, type RoomChatConfig } from "@/lib/site-config-rooms";
+import { useToolbarPref } from "@/components/rooms/CallToolbarToggle";
+import { callStillLive, liveRoomSeat, useLiveRooms } from "./LiveRoomContext";
 
 /**
  * THE LIVE-ROOM DOCK (T-639 BUILD, K184 block 972,965 — ruling A on desk
@@ -46,6 +48,24 @@ import { useLiveRooms } from "./LiveRoomContext";
  *      reading. The switch is read once per page visit, never hijacks a
  *      real session, and never fires on the production hostnames.
  *
+ * THE ROOM CALL (block 979,634, lane oc-call-pip): the Heart Field stage
+ * call (and every room/class page on the room template) rides here too,
+ * as the "call" kind. The page renders LiveRoomBridge in the stage seat;
+ * this dock holds the ONE JitsiRoom (callView member/host, the share
+ * switch, the toolbar show/hide, the share-stopped note, all unchanged).
+ * The window sits on the seat while 40% of it shows below the sticky
+ * header (liveRoomSeat; the part under the header is clipped, so the call
+ * never paints over the menu) and moves to the corner otherwise: scrolled
+ * past, or on another page. It is the SAME iframe in the SAME DOM parent
+ * the whole time; only CSS moves it (moving an iframe reloads it). In the
+ * corner: Back to the stage (a scroll on the room page, a link
+ * elsewhere), Shrink, Undock (drag; desktop), Hang up (asks first). On a
+ * phone the corner is a small picture above the bottom edge, never the
+ * full-width strip, and never over the menu. While no room page is
+ * mounted, the dock reads /api/live and the room switches itself every
+ * 20 s: the room going dark ends the call (dismissed, there is nothing to
+ * rejoin), and Love's share switch still reaches the call.
+ *
  * The leave Sheet and the rejoin card are PORTALED to document.body (a
  * fixed window inside any glass/transformed ancestor is trapped — T-637's
  * lesson). The Sheet closes on Escape and a tap outside by adoption.
@@ -70,6 +90,8 @@ const COVER_ALT = "Love, by Leo Buscaglia: the word LOVE in white over a swirlin
  *  there by default (the camera-allow path is exactly what the iPhone
  *  check walks). */
 const TEST_DOMAIN = "meet.jit.si";
+/** the room call's own poll while no room page is mounted (ClassroomView's 20 s) */
+export const CALL_POLL_MS = 20_000;
 const TEST_ROOM = "OneCocreationDockTest";
 const PRODUCTION_HOSTS = ["onecocreation.com", "www.onecocreation.com"];
 
@@ -106,6 +128,13 @@ export default function LiveRoomDock() {
   const endFromEmbed = useCallback(() => liveRef.current?.endSession(), []);
   const failFromEmbed = useCallback(() => liveRef.current?.failSession(), []);
   const joinedFromEmbed = useCallback((joined: boolean) => liveRef.current?.joinedFromEmbed(joined), []);
+  const shareStoppedFromEmbed = useCallback(
+    (reason: Parameters<NonNullable<typeof live>["shareStoppedFromEmbed"]>[0]) => liveRef.current?.shareStoppedFromEmbed(reason),
+    [],
+  );
+  /* the room call's per-person call-buttons show/hide (CallToolbarToggle's
+     own saved choice) — read here, so it holds on every page */
+  const [toolbarShown] = useToolbarPref();
 
   /* ruling C — the console never shows the dock. display:none, never an
      unmount: the room (and its audio) survives an operator's own /a visit. */
@@ -116,7 +145,13 @@ export default function LiveRoomDock() {
      modes rather than riding off the top of the viewport. */
   const rect = session?.rect ?? null;
   const vh = typeof window === "undefined" ? 0 : window.innerHeight;
-  const stageMode = !!session && phase === "live" && rect !== null && rect.top < vh && rect.top + rect.height > 0;
+  /* the sticky site header's bottom edge: the seat counts only below it,
+     and the part under it is clipped (the call never covers the menu) */
+  const headerBottom =
+    typeof document === "undefined" ? 0 : (document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0);
+  const seat = liveRoomSeat(phase === "live" ? rect : null, vh, headerBottom);
+  const stageMode = !!session && phase === "live" && seat.stage;
+  const isCall = session?.kind === "call";
 
   /* item 8 — the test switch: ?livedock=test on any page, non-production
      hostnames only, never over a real session, once per page visit. */
@@ -137,6 +172,42 @@ export default function LiveRoomDock() {
     }
   }, [live, pathname]);
 
+  /* the room call, no room page mounted (the member walked to another
+     page): the page's own 20 s poll is gone, so the dock keeps the two
+     things it decided — the room still live (dark = the call ends, no
+     rejoin offer) and Love's share switch — on the same clock. A failed
+     read never ends a call. */
+  const callKey = isCall && phase === "live" && rect === null && session ? `${session.domain}|${session.room}|${session.liveSlug ?? ""}` : null;
+  useEffect(() => {
+    if (!callKey) return;
+    const cur = liveRef.current?.session;
+    if (!cur || cur.kind !== "call" || !cur.liveSlug) return;
+    const identity = { kind: cur.kind, domain: cur.domain, room: cur.room };
+    const slug = cur.liveSlug;
+    let alive = true;
+    const poll = () => {
+      fetch("/api/live", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (alive && callStillLive(d, slug) === false) liveRef.current?.dismissIf(identity);
+        })
+        .catch(() => {});
+      fetch("/api/admin/site", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (alive && d?.ok) {
+            liveRef.current?.update(identity, { allowShare: memberShareFor(d.config?.rooms as Record<string, RoomChatConfig> | undefined, slug) });
+          }
+        })
+        .catch(() => {});
+    };
+    const id = setInterval(poll, CALL_POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [callKey]);
+
   /* ruling E — the rejoin card dismisses itself; its Close ends it sooner */
   useEffect(() => {
     if (!live || !session || phase !== "left") return;
@@ -147,7 +218,7 @@ export default function LiveRoomDock() {
   /* ruling B / item 6 — while the phone strip shows, the page grows bottom
      padding of 56px strip + 8px gap + the safe-area inset (kit.css's
      html.lrd-strip-on rule), so the strip never covers a page control. */
-  const stripOn = !!session && phase === "live" && !stageMode && mode === "dock" && !grown && !onAdmin;
+  const stripOn = !!session && !isCall && phase === "live" && !stageMode && mode === "dock" && !grown && !onAdmin;
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 640px)");
     const apply = () => document.documentElement.classList.toggle("lrd-strip-on", stripOn && mq.matches);
@@ -163,9 +234,17 @@ export default function LiveRoomDock() {
      Sheet; a watch-only room closes with no pop-up (K183's law), straight
      to the rejoin card. */
   const askOrLeave = useCallback(() => {
-    if (session?.kind === "twoway") setAsking(true);
+    if (session?.kind === "twoway" || session?.kind === "call") setAsking(true);
     else liveRef.current?.endSession();
   }, [session?.kind]);
+
+  /* the corner's way back: on the room page itself the seat is right
+     there (scroll to it, the window slides back onto the stage); on any
+     other page it is a link home (the bar's Link below) */
+  const onHome = !!session && pathname === session.homePath;
+  const backToStage = useCallback(() => {
+    document.querySelector(".lrd-bridge")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
 
   const leaveConfirmed = useCallback(() => {
     setAsking(false);
@@ -219,6 +298,22 @@ export default function LiveRoomDock() {
   const embed =
     session.kind === "twoway" ? (
       <JitsiRoom key={embedKey} domain={session.domain} room={session.room} onEnded={endFromEmbed} onJoined={joinedFromEmbed} height="100%" guestView />
+    ) : session.kind === "call" ? (
+      /* the room call: the SAME props RoomVideoSlot handed its in-page
+         embed (member-safe toolbar, mute on join, the share switch, one
+         sharer at a time, the host view) — only where it lives moved */
+      <JitsiRoom
+        key={embedKey}
+        domain={session.domain}
+        room={session.room}
+        displayName={session.displayName}
+        onEnded={endFromEmbed}
+        height="100%"
+        callView={session.callView}
+        allowShare={session.allowShare}
+        toolbarAlwaysVisible={session.callView ? toolbarShown : undefined}
+        onShareStopped={session.callView === "member" ? shareStoppedFromEmbed : undefined}
+      />
     ) : (
       <JitsiViewer key={embedKey} domain={session.domain} room={session.room} onEnded={endFromEmbed} onFailed={failFromEmbed} />
     );
@@ -237,17 +332,23 @@ export default function LiveRoomDock() {
         {mode === "shade" ? "Grow" : "Shrink"}
       </button>
       {mode === "float" ? (
-        <button type="button" className="lrd-ctl lrd-ctl-modes" aria-label="dock the player" onClick={() => setMode("dock")}>
+        <button type="button" className="lrd-ctl lrd-ctl-modes lrd-ctl-drag" aria-label="dock the player" onClick={() => setMode("dock")}>
           Dock
         </button>
       ) : (
-        <button type="button" className="lrd-ctl lrd-ctl-modes" aria-label="undock the player" onClick={() => setMode("float")}>
+        <button type="button" className="lrd-ctl lrd-ctl-modes lrd-ctl-drag" aria-label="undock the player" onClick={() => setMode("float")}>
           Undock
         </button>
       )}
-      <button type="button" className="lrd-ctl" aria-label="close the player" onClick={askOrLeave}>
-        Close
-      </button>
+      {isCall ? (
+        <button type="button" className="lrd-ctl lrd-ctl-hangup" aria-label="hang up the call" onClick={askOrLeave}>
+          Hang up
+        </button>
+      ) : (
+        <button type="button" className="lrd-ctl" aria-label="close the player" onClick={askOrLeave}>
+          Close
+        </button>
+      )}
     </>
   );
 
@@ -255,6 +356,7 @@ export default function LiveRoomDock() {
     "lrd-window",
     stageMode ? "lrd-stage" : mode === "shade" ? "lrd-shade" : mode === "float" ? "lrd-float" : "lrd-dock",
     grown ? "lrd-grown" : "",
+    isCall ? "lrd-call" : "",
     onAdmin ? "lrd-hidden" : "",
   ]
     .filter(Boolean)
@@ -283,7 +385,14 @@ export default function LiveRoomDock() {
           className={windowClass}
           style={
             stageMode && rect
-              ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
+              ? {
+                  top: rect.top,
+                  left: rect.left,
+                  width: rect.width,
+                  height: rect.height,
+                  /* the part of the seat under the sticky header stays the header's */
+                  ...(seat.clipTop > 0 ? { clipPath: `inset(${seat.clipTop}px 0 0 0)` } : {}),
+                }
               : mode === "float" && pos
                 ? { left: pos.x, top: pos.y, right: "auto", bottom: "auto" }
                 : undefined
@@ -320,23 +429,29 @@ export default function LiveRoomDock() {
             {stageMode && session.chip ? <span className="kit-stage-chip">{session.chip}</span> : null}
           </div>
           <div className="lrd-shade-note">sound on</div>
-          <Link href={session.homePath} className="lrd-back">
-            {session.homeLabel}
-          </Link>
+          {isCall && onHome ? (
+            <button type="button" className="lrd-back lrd-back-btn" onClick={backToStage}>
+              Back to the stage
+            </button>
+          ) : (
+            <Link href={session.homePath} className="lrd-back">
+              {session.homeLabel}
+            </Link>
+          )}
         </div>
       )}
       {/* the amendment (drawn 6a): camera ON + Close asks first. Item 3 —
           maxWidth 520 and the pair on flex:1 + nowrap, so "Leave the
           reading" sits on one line at 1440 AND 390. Escape and a tap
           outside are the way back, by the Sheet's own adoption. */}
-      {session.kind === "twoway" &&
+      {(session.kind === "twoway" || session.kind === "call") &&
         !onAdmin &&
         createPortal(
           <Sheet open={asking} onClose={() => setAsking(false)} maxWidth={520} z="popup">
-            <p className="lrd-ask-line">{`Do you want to leave ${session.title}?`}</p>
+            <p className="lrd-ask-line">{isCall ? `Hang up and leave the call in ${session.title}?` : `Do you want to leave ${session.title}?`}</p>
             <div className="lrd-ask-buttons">
               <button type="button" className="btn btn-sm btn-rose" onClick={leaveConfirmed}>
-                {`Leave ${session.title}`}
+                {isCall ? "Hang up" : `Leave ${session.title}`}
               </button>
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAsking(false)}>
                 Stay

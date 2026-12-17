@@ -80,7 +80,7 @@ h1,h2,h3,h4{line-height:1.16;margin:0 0 .45em;color:var(--ink-strong);font-weigh
    H2 + body, Lucida Grande = H3 (h4 rides with h3 — no fourth voice) */
 h1{font-family:var(--font-h1)}
 h2{font-family:var(--font-h2)}
-h3,h4{font-family:var(--font-h3)}
+h3,h4,.give-jar-title{font-family:var(--font-h3)}
 .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
 section{padding:76px 0;position:relative}
 .kicker{font-size:.72rem;letter-spacing:.34em;text-transform:uppercase;color:var(--rose);font-weight:700;margin:0 0 1rem}
@@ -162,6 +162,28 @@ section{padding:76px 0;position:relative}
 .btn-ghost{background:var(--ghost-bg);color:var(--ghost-ink);box-shadow:inset 0 0 0 1.5px var(--edge)}
 /* the small variant — same square law, compact for dense rooms */
 .btn-sm{padding:12px 24px;font-size:.9rem;letter-spacing:1.5px}
+/* the button marks (block 976,007, R-071: a label never wraps): on a phone
+   the big .btn is one smaller size, so the house's own labels sit on one
+   line at 390 ('Receive the free meditation', 'Get started today', 'The
+   full support room'). Measured at 390: the tightest, the support room
+   door, keeps 7 px inside its 256 px row. 51 px tall, over the 44 px
+   thumb floor. .btn-sm keeps its own size; 481 px and up are unchanged. */
+/* a short word ("YES!", "SEND") keeps a thumb-wide door on a phone: the
+   phone size holds a floor near "Back home" (Lumen, block 976,024) */
+@media(max-width:480px){.btn:not(.btn-sm){padding:16px;font-size:.95rem;letter-spacing:1px;min-width:140px}}
+/* the pop-up card (PopupHost) is 440 px wide at every width, a phone's
+   room even at 1440, so its button wears the phone size everywhere:
+   'Receive the meditation' broke onto two lines at 1440 too */
+.oc-popup-card .btn:not(.btn-sm){padding:16px;font-size:.95rem;letter-spacing:1px}
+/* a package page's card (/packages/<tier>): its YES, its one-week door and
+   its upgrade door are one size and one height (grid-auto-rows:1fr), the
+   label centred in the box, at every width. The equal rows hold only while
+   every child is a button: the monthly join form or a waitlist form keeps
+   its own height and never stretches the doors beside it. */
+.tier-doors{display:grid;gap:10px;margin-top:14px}
+.tier-doors:not(:has(>:not(.btn))){grid-auto-rows:1fr}
+.tier-doors>.btn{display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;
+  padding:14px 16px;font-size:.95rem;letter-spacing:1px}
 /* step 5 of the cartridge walk: the three shapes that end the one-offs */
 .btn-quiet{background:none;border:0;padding:8px 6px;cursor:pointer;font-family:inherit;
   font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;
@@ -532,7 +554,13 @@ header.mgmt-head{background:none;position:static;border-bottom:none;padding:0;ba
 
 /* the sign-in card sheds its arcade skin (panel/glow/pixel/pink shadow)
    inside site pages — scoped like the rest of the cartridge repaint */
-.mgmt-body [class*="bg-panel"]{background:rgba(255,255,255,.62)!important;border-radius:20px}
+/* Grey cards at night (block 976,142, the Admiral's A): the fill was a
+   bare white literal with no theme scope, so at night it lay over the dark
+   ground and read grey (member profile, /artist, /media, /bb). It now reads
+   --mgmt-panel (cartridge.css): at night that is --panel, the night panel
+   the house .card wears; at dawn it is this same rgba(255,255,255,.62), so
+   dawn keeps the same selector, the same weight and the same fill. */
+.mgmt-body [class*="bg-panel"]{background:var(--mgmt-panel)!important;border-radius:20px}
 .mgmt-body [class*="shadow-["]{box-shadow:var(--soft)!important}
 .mgmt-body [class*="glow-"]{text-shadow:none!important}
 .mgmt-body [class*="font-pixel"]{font-family:var(--sans)!important;letter-spacing:.04em}
@@ -737,6 +765,10 @@ button.mgmt-rooms-btn{display:none}
   box-shadow:var(--pop-shadow)}
 .nav-sub a{display:block;padding:9px 18px;color:var(--nav-gold);font-size:.82rem;letter-spacing:.04em;text-transform:uppercase}
 .nav-sub a:hover{color:var(--nav-hover,var(--gold-2))}
+/* block 979,629: a label Love keeps in her exact capitals (doTERRA) — the
+   menu row's keepCase flag or the brand-spelling rule, src/lib/nav-case.ts.
+   Each selector out-ranks the uppercase rule it answers. */
+.site-nav a.nav-exact,.site-nav .nav-link.nav-exact,.nav-sub a.nav-exact,.site-footer .fnav a.nav-exact{text-transform:none}
 /* hover-open, click-through (Admiral, 0018.05.15): the sub is always in the
    DOM and breathes open on hover/focus; the close lingers .18s so the cursor
    can cross the 8px gap (the ::before bridge catches it too). */
@@ -765,10 +797,9 @@ button.mgmt-rooms-btn{display:none}
 .doterra-intro{font-size:.95rem;color:var(--muted);margin:0 0 16px;text-wrap:balance}
 .doterra-kicker{margin-bottom:8px}
 .doterra-qr{display:block;margin:0 auto;background:#fff;border-radius:12px;
-  border:1px dashed rgba(120,100,160,.5)}
+  border:1px solid rgba(120,100,160,.35)}
 .doterra-qr .qr-ink{fill:#241f3a}
 .doterra-qr .qr-paper{fill:#fff}
-.doterra-note{font-size:.72rem;color:var(--muted);margin:10px 0 0;text-wrap:balance}
 .doterra-asks{display:flex;flex-direction:column;gap:10px;margin-top:16px}
 .doterra-asks .btn{width:100%}
 
@@ -968,3 +999,38 @@ main .about-story-sky{background:radial-gradient(760px 460px at 50% 14%, rgba(12
 .pif-back{padding:0 0 60px}
 .pif-back-line{color:var(--muted);font-size:.9rem;margin:0}
 .pif-back-link{color:var(--info)}
+/* the panel holds its row centred at phone width (T-646): less side room inside the
+   warm panel below 520px, so three amount buttons sit one width each in one row */
+@media(max-width:520px){.pif-jar-panel{padding:28px 18px}}
+
+/* ── TASK-646 (block 976,007) — THE GIVE ROW (Pay It Forward step 1, card 15) ──
+   His pin on pif-row-dawn-390: "these sizes look bad. i'm not a fan of the uneven
+   button sizes. and itmes are not centered." One rule set for TipJar's two rows,
+   on /pay-it-forward and in the store's gift drawer: three amount buttons in one
+   row, one width each; the own-amount box (sats only) and Give each the full width
+   of that row; the whole row centred. Every member of a row is the .btn-sm box
+   (12+12 + .9rem x 1.25 = 42px); the box is pinned to the same 42px border-box.
+   No !important, no serif, no new font declaration (the jar title joins the h3 rule): house.css's ceilings are untouched. */
+.give{margin-top:22px}
+.give-jars{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+.give-jar{display:block;text-align:left;padding:16px 18px;border-radius:18px;color:inherit;background:var(--ghost-bg);border:1.5px solid rgba(180,134,43,.3)}
+button.give-jar{cursor:pointer;width:100%}
+.give-jar.is-on{background:rgba(217,178,78,.18);border-color:var(--gold-deep)}
+.give-jar-title{display:block;font-size:1.06rem;color:var(--ink-strong)}
+.give-jar-blurb{display:block;font-size:.85rem;color:var(--muted);margin-top:4px}
+.give-rows{display:grid;gap:22px;margin-top:20px;justify-items:center}
+.give-row{display:grid;gap:10px;width:100%;max-width:440px}
+.give-row-unit{margin:0;text-align:center;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.give-row-amounts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.give-row .btn{display:block;width:100%;box-sizing:border-box;text-align:center;padding-left:4px;padding-right:4px;letter-spacing:.5px}
+.give-row-own{display:block;width:100%;height:42px;box-sizing:border-box;padding:0 14px;line-height:1.25;border-radius:999px;border:1.5px solid rgba(180,134,43,.65);background:var(--field-bg);color:var(--field-ink);font-size:.9rem;text-align:center}
+.give-note{color:var(--muted);font-size:.85rem;margin:10px 0 0;text-align:center}
+/* T-646 · the basket's plain sentence when one rail, or none, can carry it (CartPanel) */
+.basket-rail-note{margin:16px auto 0;max-width:480px;text-align:center;font-size:.85rem;color:var(--ink-body)}
+/* T-646 · the Money room's jar cards (/a/money). Night keeps the console glass it always wore.
+   Dawn wears the store's own card (.card above): --panel over the store's --ground, the
+   --glass-edge rim, 24px corners, the --soft shadow. The ground is painted under the panel so
+   the card reads the same over any console ground (the scar chrome keeps a dark ground at dawn,
+   and the console glass over it turned grey). No new colour: every value is a house token. */
+.money-jar{background:var(--glass);border:1px solid rgba(255,255,255,.9);border-radius:18px;padding:14px 16px;box-shadow:0 18px 44px -28px rgba(120,100,160,.45)}
+html[data-oc-theme="light"] .money-jar{background:linear-gradient(var(--panel),var(--panel)),var(--ground);border-color:var(--glass-edge);border-radius:24px;box-shadow:var(--soft)}

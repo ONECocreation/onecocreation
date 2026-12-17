@@ -9,6 +9,7 @@ import { Render } from "@puckeditor/core";
 import { config } from "@/lib/puck-config";
 import type { PopupTrigger } from "@/lib/puck-store";
 import { popupShouldFireOn } from "@/lib/puck-popups";
+import { skipPopupForVisitor } from "@/lib/meditation-member";
 
 /**
  * PopupHost (STUDIO P2): mounts on the ruled routes (home /, /about,
@@ -78,12 +79,23 @@ export default function PopupHost() {
         if (t.oncePerSession) {
           try { if (sessionStorage.getItem(seenKey(name))) return; } catch { /* private mode — show it */ }
         }
+        /* lane/oc-meditation-member (block 978,929): the free-meditation ask
+           never opens for someone already on the list — a signed-in member
+           (BeInTheKnow's check) or this browser after a form subscribe.
+           Only the letters popups (MEMBER_SKIP_POPUPS) are held back; any
+           failure answers "a guest", so it shows exactly as today. */
+        if (await skipPopupForVisitor(name)) return;
+        if (dead) return;
         const d = (await fetch(`/api/puck-live?slug=popup:${encodeURIComponent(name)}`)
           .then((r) => (r.ok ? r.json() : null))) as { doc?: Data } | null;
         if (!d?.doc || dead) return;
         setDoc(d.doc);
         timerRef.current = window.setTimeout(() => {
           if (dead) return;
+          /* block 978,214: never land on top of another open dialog (the home
+             page's reading box). Skipped, not marked seen, so it can show on
+             the visitor's next page instead. */
+          if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
           if (t.oncePerSession) {
             try { sessionStorage.setItem(seenKey(name), "1"); } catch { /* private mode */ }
           }

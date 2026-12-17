@@ -114,7 +114,7 @@ describe("EmailMemberPanel.tsx — sheds its own purchases/quick-doors cards (Bu
 
   it("still mounts the welcome card whole — the display-name save form and ConstellationCard's refreshKey wiring, unchanged", () => {
     const src = readSrc("src", "components", "me", "EmailMemberPanel.tsx");
-    expect(src).toContain("<ConstellationCard refreshKey={profileVersion} />");
+    expect(src).toContain("<ConstellationCard refreshKey={profileVersion}");
     expect(src).toMatch(/const \[profileVersion, setProfileVersion\] = useState\(0\);/);
     expect(src).toContain("saveName");
   });

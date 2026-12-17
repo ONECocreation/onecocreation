@@ -127,7 +127,7 @@ describe("PlaygroundDoor.tsx — the Playground room's own door (Build 3, re-tru
 
   it("StageView guards the door behind the named PLAYGROUND_ROOM_SLUG constant — never a second bare 'clair-senses' string", async () => {
     const src = await read("src/components/rooms/StageView.tsx");
-    expect(src).toContain('import { READING_ROOM_SLUG, PLAYGROUND_ROOM_SLUG } from "@/lib/reading-room";');
+    expect(src).toContain('import { READING_ROOM_SLUG, PLAYGROUND_ROOM_SLUG, stageIsThePlayground } from "@/lib/reading-room";');
     expect(src).toContain("slug === PLAYGROUND_ROOM_SLUG");
     expect(src).not.toContain('"clair-senses"');
   });

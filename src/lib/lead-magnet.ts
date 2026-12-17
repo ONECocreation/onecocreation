@@ -1,5 +1,5 @@
 import { unsubscribeUrl, siteBase } from "@/lib/subscribers";
-import { sendMail, brandShell } from "@/lib/mail";
+import { sendMail, brandShell, letterButton } from "@/lib/mail";
 import { enqueue } from "@/lib/mail-queue";
 import { getLetterOverride, letterHtml, LETTER_DEFAULTS } from "@/lib/letters";
 import { getSiteConfig } from "@/lib/site-config";
@@ -83,15 +83,13 @@ export async function sendReadWithLoveLetter(email: string): Promise<void> {
   const esc = (url: string) => url.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   const onStage = !override && meeting.rail === "vdo" && READING_ROOM_PATH !== null;
   const roomUrl = override ?? `${siteBase()}${READING_PAGE_PATH}`;
-  const pill = (href: string, words: string) =>
-    `<p style="margin:22px 0;"><a href="${esc(href)}"
-          style="background:#b4862b;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;">
-          ${words}</a></p>`;
+  /* Love's marks (block 979,231): the site's pink gradient (mail.ts's letterButton) */
+  const pill = (href: string, words: string) => letterButton(esc(href), words);
   const roomLine = roomUrl
     ? onStage
-      ? `${pill(roomUrl, "Join the reading on the stage")}
-       <p>The reading plays on the site&apos;s own stage — sign in with this
-       same email when you arrive, settle in, and the stage lights the moment
+      ? `${pill(roomUrl, "Join the reading in the Playground")}
+       <p>The reading plays in the site&apos;s own Playground — sign in with this
+       same email when you arrive, settle in, and the Playground lights the moment
        I begin.</p>`
       : `${pill(roomUrl, "Join the reading in Love&apos;s room")}
        <p>The room is ours — when you arrive, settle in and wait for me:

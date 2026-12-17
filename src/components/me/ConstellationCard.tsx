@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import useNostrProfile from "@/hooks/useNostrProfile";
+import NameClaimField from "./NameClaimField";
+import { CALL_ME_MAX, cleanCallMe } from "./name-claim";
 
 /**
  * YOUR CONSTELLATION (the Admiral's welcome answers, 0018.05.15): what
@@ -27,15 +29,47 @@ import useNostrProfile from "@/hooks/useNostrProfile";
  * (block 967,919's ruling); its `href` now opens the plain-words explainer
  * at `/me/your-key` — never `/login`, which starts a second, unlinked key
  * session instead of linking one.
+ *
+ * Block 979,3xx (pac: "i'm not a fan of how the constellation pages link
+ * you to another page to register your name. it should be a cohesive easy
+ * process."): for an email member the two NAME stars now light IN PLACE.
+ * "light it" opens a field right under the star — the community name uses
+ * the shared `NameClaimField` (the door's own live availability check and
+ * rules, also on /welcome), the call-me name a small save of the same
+ * profile route. Success writes the answer straight into this card's state,
+ * so the star lights the same moment with no page change and no refetch;
+ * `onProfileSaved` tells the host (EmailMemberPanel) so its greeting
+ * follows. A key member's name star keeps its door (their name is claimed
+ * with the key). "Hold your own key" is unchanged.
  */
-interface Star { done: boolean; icon: string; t: string; w: string; href: string }
+type Inline = "name" | "callme";
+interface Star { done: boolean; icon: string; t: string; w: string; href: string; inline?: Inline }
 
 interface LettersResp { signedIn?: boolean; email?: string | null }
 interface ProfileResp { accountName?: string; displayName?: string }
 interface SessionResp { handle?: string; space?: string; npub?: string | null }
 
-export default function ConstellationCard({ refreshKey }: { refreshKey?: number } = {}) {
+export default function ConstellationCard({ refreshKey, onProfileSaved }: {
+  refreshKey?: number;
+  onProfileSaved?: (p: { accountName?: string; displayName?: string }) => void;
+} = {}) {
   const [data, setData] = useState<{ who: LettersResp | null; prof: ProfileResp | null; ses: SessionResp | null } | null>(null);
+  /* which star's field is open in place (one at a time) */
+  const [open, setOpen] = useState<Inline | null>(null);
+  /* what the card just said aloud — "star lit" after a save */
+  const [said, setSaid] = useState("");
+  const headRef = useRef<HTMLElement>(null);
+
+  /* a save lands straight in this card's own profile state: the star
+     lights now, the field closes, focus returns to the card heading so a
+     keyboard member is never dropped at the top of the page. */
+  function saved(p: { accountName?: string; displayName?: string }, words: string) {
+    setData((d) => (d ? { ...d, prof: { ...d.prof, ...Object.fromEntries(Object.entries(p).filter(([, v]) => v != null)) } } : d));
+    setOpen(null);
+    setSaid(words);
+    onProfileSaved?.(p);
+    requestAnimationFrame(() => headRef.current?.focus());
+  }
 
   useEffect(() => {
     Promise.all([
@@ -64,13 +98,13 @@ export default function ConstellationCard({ refreshKey }: { refreshKey?: number 
           /* key members claimed their @tag at the door — that star is already lit;
              their "hello" face is the kind-0 profile card, not a call-me field */
           const named = emailMember
-            ? { done: !!prof?.accountName, t: prof?.accountName ? `named ${prof.accountName}@onecocreation` : "claim your community name", href: "/welcome" }
+            ? { done: !!prof?.accountName, t: prof?.accountName ? `named ${prof.accountName}@onecocreation` : "claim your community name", href: "", inline: "name" as const }
             : { done: !!ses?.handle, t: ses?.handle ? `named ${ses.handle}@${ses.space}` : "claim your community name", href: "/welcome" };
           return [
             { done: true, icon: "✦", t: "joined the field", w: "", href: "" },
-            { done: named.done, icon: "💫", t: named.t, w: "how the circle knows you", href: named.href },
+            { done: named.done, icon: "💫", t: named.t, w: "how the circle knows you", href: named.href, inline: named.inline },
             emailMember
-              ? { done: !!prof?.displayName, icon: "🌸", t: "a call-me name", w: "what Love says hello with", href: "/me" }
+              ? { done: !!prof?.displayName, icon: "🌸", t: prof?.displayName ? `called ${prof.displayName}` : "a call-me name", w: "what Love says hello with", href: "", inline: "callme" as const }
               : { done: profileSignal === "found", icon: "🌸", t: "dress your profile card", w: "the face every nostr app shows for you", href: "/me" },
             { done: !emailMember, icon: "🔑", t: "hold your own key", w: "when you're ready — your name becomes truly yours", href: "/me/your-key" },
           ];
@@ -94,7 +128,7 @@ export default function ConstellationCard({ refreshKey }: { refreshKey?: number 
       padding: "18px 20px", margin: "18px 0" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
         <div>
-          <b style={{ fontFamily: "var(--font-h3)", fontWeight: 400, fontSize: "1.1rem", color: "var(--ink-strong)" }}>
+          <b ref={headRef} tabIndex={-1} style={{ fontFamily: "var(--font-h3)", fontWeight: 400, fontSize: "1.1rem", color: "var(--ink-strong)", outline: "none" }}>
             Your constellation
           </b>
           <span style={{ display: "block", fontSize: ".72rem", color: whole ? "var(--gold-2, #EBCB77)" : "var(--muted)" }}>
@@ -116,28 +150,110 @@ export default function ConstellationCard({ refreshKey }: { refreshKey?: number 
           ))}
         </svg>
       </div>
+      <p aria-live="polite" className="kit-sr-only">{said}</p>
       <div style={{ marginTop: 8 }}>
-        {stars.map((s) => (
-          <div key={s.t} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0",
-            borderBottom: "1px solid rgba(139,118,196,.2)", fontSize: ".85rem",
-            color: s.done ? "var(--ok, #7fb98f)" : "var(--ink-body)" }}>
+        {stars.map((s) => {
+          const fieldId = s.inline ? `constellation-${s.inline}` : "";
+          const isOpen = !s.done && !!s.inline && open === s.inline;
+          return (
+          <div key={s.inline ?? s.t} className="kit-star">
+          <div className="kit-star-row" data-done={s.done}>
             <span aria-hidden>{s.done ? "✦" : "○"}</span>
-            <span style={{ flex: 1 }}>
+            <span className="kit-star-text">
               {s.t}
-              {s.w && !s.done && <span style={{ display: "block", fontSize: ".7rem", color: "var(--muted)" }}>{s.w}</span>}
+              {s.w && !s.done && <span className="kit-star-why">{s.w}</span>}
             </span>
-            {!s.done && s.href && (
-              <Link href={s.href} style={{ fontSize: ".66rem", fontWeight: 700, textTransform: "uppercase",
-                letterSpacing: ".06em", color: "var(--gold-deep)", textDecoration: "none" }}>
+            {!s.done && s.inline && (
+              <button type="button" onClick={() => { setSaid(""); setOpen(isOpen ? null : s.inline!); }}
+                aria-expanded={isOpen} aria-controls={`${fieldId}-panel`}
+                aria-label={isOpen ? `close: ${s.t}` : `light it: ${s.t}`}
+                className="btn-quiet kit-star-light">
+                {isOpen ? "close" : "light it"}
+              </button>
+            )}
+            {!s.done && !s.inline && s.href && (
+              <Link href={s.href} className="btn-quiet kit-star-light">
                 light it
               </Link>
             )}
           </div>
-        ))}
+          {isOpen && (
+            <div id={`${fieldId}-panel`} className="kit-star-panel">
+              {s.inline === "name" ? (
+                <NameClaimField id={fieldId} autoFocus alsoCallMe={!data?.prof?.displayName}
+                  onCancel={() => setOpen(null)}
+                  onClaimed={(r) => saved(r, `star lit — you're ${r.accountName}@onecocreation`)} />
+              ) : (
+                <CallMeField id={fieldId} onCancel={() => setOpen(null)}
+                  onSaved={(displayName) => saved({ displayName }, `star lit — Love will call you ${displayName}`)} />
+              )}
+            </div>
+          )}
+          </div>
+          );
+        })}
       </div>
       <p style={{ margin: "10px 0 0", fontSize: ".7rem", color: "var(--muted)" }}>
         no star is required — the field is yours either way 💛
       </p>
     </div>
+  );
+}
+
+/** The call-me name, in place: the same `PUT /api/member/profile`
+ *  `{ displayName }` save EmailMemberPanel's own field makes. */
+function CallMeField({ id, onSaved, onCancel }: { id: string; onSaved: (displayName: string) => void; onCancel: () => void }) {
+  const [v, setV] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const want = cleanCallMe(v);
+
+  async function save(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (!want || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/member/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ displayName: want }),
+      });
+      const d = (await res.json().catch(() => null)) as { ok?: boolean; displayName?: string; reason?: string } | null;
+      if (!res.ok || !d?.ok) { setError(d?.reason ?? "That didn't save. Try again."); return; }
+      onSaved(d.displayName || want);
+    } catch {
+      setError("couldn't reach the server — try again");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="kit-name-claim"
+      onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); onCancel(); } }}>
+      <label htmlFor={id} className="kit-name-claim-label">
+        What would you like to be called?
+      </label>
+      <div className="kit-name-claim-pill">
+        <input id={id} value={v} onChange={(e) => { setV(e.target.value); setError(null); }}
+          autoFocus maxLength={CALL_ME_MAX} placeholder="your name" autoComplete="nickname" enterKeyHint="done"
+          disabled={busy} aria-describedby={error ? `${id}-error` : undefined} aria-invalid={error ? true : undefined}
+          className="kit-name-claim-input kit-name-claim-input-plain" />
+      </div>
+      {error && (
+        <p id={`${id}-error`} role="alert" className="kit-field-error">
+          {error}
+        </p>
+      )}
+      <div className="kit-name-claim-actions">
+        <button type="submit" className="kit-btn kit-btn-main kit-btn-sm" disabled={!want || busy}>
+          {busy ? "saving…" : "save it"}
+        </button>
+        <button type="button" className="kit-btn kit-btn-quiet" onClick={onCancel}>
+          not now
+        </button>
+      </div>
+    </form>
   );
 }

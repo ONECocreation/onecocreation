@@ -106,7 +106,7 @@ export function nextReadingKey(startsAtMs: number, tz: string): string {
    words, never hers. The no-break space before Love is the Admiral's pin
    (block 971,510): it sits Love over the rainbow and star, and a plain
    space would collapse in the mail HTML. */
-const LOVE_SIGN_OFF = "Smiles\n\u00a0Love\n🌈💫\n\nAs Always. IAM, WE ARE One.\nOneCocreation";
+export const LOVE_SIGN_OFF = "Smiles\n\u00a0Love\n🌈💫\n\nAs Always. IAM, WE ARE One.\nOneCocreation";
 
 /* Adjustment 7, her words verbatim (she wrote MST here and it stays hers). */
 const LIVES_PARAGRAPH =

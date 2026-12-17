@@ -9,6 +9,7 @@ import { getStage1State, IDLE as STAGE1_IDLE } from "@/lib/stage1";
 import { getStage2State, IDLE as STAGE2_IDLE } from "@/lib/stage2";
 import { getQaState, IDLE as QA_IDLE } from "@/lib/qa-door";
 import type { ReadingPart } from "@/lib/reading-parts";
+import { readingStageRoom } from "@/lib/reading-room";
 
 export const dynamic = "force-dynamic";
 
@@ -123,6 +124,13 @@ export async function GET() {
       room: reading ? null : live ? (state.room ?? null) : null,
       roomTitle: reading ? reading.title : live ? (room?.title ?? null) : null,
       startedAt: reading ? reading.publishedAtMs : live ? (state.startedAt ?? null) : null,
+      /* Heart Field phase 1 (pac's ruling 2): while the weekly Reading
+         door (part 2) is open, the Heart Field's stage plays it. This names
+         that stage by its room SLUG only (public already: /rooms/<slug>),
+         never the door's Jitsi name, which stays behind /api/stage1's
+         signed-in gate. The room page hides its "next reading" notice on
+         it; StageView plays the reading without a click. */
+      stageRoom: readingStageRoom(reading?.part ?? null),
       scene,
       afterHours,
     },

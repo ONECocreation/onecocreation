@@ -1,4 +1,5 @@
-import { brandShell, pill, richShell, type LetterSection } from "./mail";
+import { brandShell, pill, richBodyBreak, richShell, type LetterSection } from "./mail";
+import { parsePictureDirective } from "./letter-model";
 import { siteBase } from "./subscribers";
 import { isDrafted } from "./letters-drafts";
 /**
@@ -119,6 +120,8 @@ export function letterAudienceGate(input: {
  *    !section: Title | /img | /link | blurb    — one feature card
  *    !cta: Label | /link         — the big button at the end
  *    !pill: Label | /link        - a button inline, exactly where the line sits
+ *    !img: /url | alt | /link    - a picture in the words, the column's width
+ *    !banner: /url | alt | /link - a picture edge to edge, between sections
  *  Plain paragraphs flow as the greeting/body. */
 export const LETTER_DEFAULTS: Partial<Record<LetterKey, LetterOverride>> = {
   "lead-magnet": {
@@ -638,6 +641,27 @@ function itemsPanel(run: { title: string; isNew: boolean }[]): string {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 1.6em;background:#221e2b;border-radius:10px;">${rows}</table>`;
 }
 
+/** The width of the words column in the rich shell (600 - 2 x 34 padding). */
+const COLUMN_PX = 532;
+/** The rich shell's full width. */
+const SHELL_PX = 600;
+
+/** Love's pictures (2026-12-10). Table-safe for every inbox: a real <img>
+ *  with a width ATTRIBUTE (Outlook reads only that), width:100% and
+ *  height:auto for phones, display:block (no gap under it), a bgcolor on
+ *  the cell so a client that blocks pictures shows the letter's own panel,
+ *  and alt words styled to read on it. Every value arrives escaped. */
+function pictureBlock(p: { kind: "img" | "banner"; src: string; alt: string; link?: string }): string {
+  const w = p.kind === "banner" ? SHELL_PX : COLUMN_PX;
+  const radius = p.kind === "banner" ? "" : "border-radius:10px;";
+  const img = `<img src="${p.src}" width="${w}" alt="${p.alt}" style="display:block;width:100%;max-width:${w}px;height:auto;border:0;outline:none;text-decoration:none;${radius}color:#E9E2F2;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.4;"/>`;
+  const inner = p.link ? `<a href="${p.link}" target="_blank" style="text-decoration:none;">${img}</a>` : img;
+  if (p.kind === "banner") {
+    return richBodyBreak(`<tr><td bgcolor="#0e0c18" align="center" style="background:#0e0c18;padding:0;font-size:0;line-height:0;">${inner}</td></tr>`);
+  }
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 1.15em;border-collapse:collapse;"><tr><td align="center" bgcolor="#2b2733" style="background:#2b2733;padding:0;">${inner}</td></tr></table>`;
+}
+
 /** The rich assembly: directives lift the letter into the news shell;
  *  a directive-free letter keeps riding the plain brand shell. */
 export function letterHtml(body: string, opts?: { unsubscribeUrl?: string; webUrl?: string }): string {
@@ -656,6 +680,10 @@ export function letterHtml(body: string, opts?: { unsubscribeUrl?: string; webUr
      placed where the first line of the run sits. */
   const itemRuns: { title: string; isNew: boolean }[][] = [];
   let inItemRun = false;
+  /* Love's pictures (2026-12-10): `!img:` / `!banner:` lines, swapped in
+     after bodyToHtml exactly like the pills. A banner needs the rich shell
+     (it breaks the words cell), so any picture lifts the letter into it. */
+  const pictures: { kind: "img" | "banner"; src: string; alt: string; link?: string }[] = [];
   const plain: string[] = [];
 
   for (const line of body.split("\n")) {
@@ -680,6 +708,13 @@ export function letterHtml(body: string, opts?: { unsubscribeUrl?: string; webUr
       continue;
     }
     inItemRun = false;
+    const pic = parsePictureDirective(t);
+    if (pic && pic.url && (pic.kind === "img" || pic.kind === "banner")) {
+      const abs = (u: string) => (u.startsWith("/") ? `${siteBase()}${u}` : u);
+      plain.push(`@@PIC${pictures.length}@@`);
+      pictures.push({ kind: pic.kind, src: escHtml(abs(pic.url)), alt: escHtml(pic.alt ?? ""), link: pic.link ? escHtml(abs(pic.link)) : undefined });
+      continue;
+    }
     if (hero && admitsDirectiveUrl(hero[1])) heroUrl = escHtml(hero[1]);
     else if (sec && admitsDirectiveUrl(sec[3].trim()) && (!sec[2].trim() || admitsDirectiveUrl(sec[2].trim())))
       sections.push({
@@ -722,7 +757,16 @@ export function letterHtml(body: string, opts?: { unsubscribeUrl?: string; webUr
     const panel = itemsPanel(run);
     bodyHtml = bodyHtml.includes(wrapped) ? bodyHtml.replace(wrapped, panel) : bodyHtml.replace(`@@ITEMS${i}@@`, panel);
   });
-  if (!heroUrl && sections.length === 0 && !cta) {
+  pictures.forEach((pic, i) => {
+    const wrapped = `<p style="margin:0 0 1.15em;line-height:1.75;">@@PIC${i}@@</p>`;
+    const block = pictureBlock(pic);
+    bodyHtml = bodyHtml.includes(wrapped)
+      ? bodyHtml.replace(wrapped, block)
+      : bodyHtml.replace(new RegExp(`(?:<br/>)?@@PIC${i}@@(?:<br/>)?`), `</p>${block}<p style="margin:0 0 1.15em;line-height:1.75;">`);
+  });
+  // a picture written right under a line of words leaves an empty paragraph behind: drop it
+  if (pictures.length) bodyHtml = bodyHtml.replace(/<p style="margin:0 0 1\.15em;line-height:1\.75;">\s*<\/p>/g, "");
+  if (!heroUrl && sections.length === 0 && !cta && pictures.length === 0) {
     return brandShell(bodyHtml, opts);
   }
   return richShell({ heroUrl, bodyHtml, sections, cta, unsubscribeUrl: opts?.unsubscribeUrl, webUrl: opts?.webUrl });

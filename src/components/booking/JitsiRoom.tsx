@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { cartridge } from "@/brand/cartridge";
+import { useClassesDoor } from "@/lib/use-classes-door";
+import { memberCallOverwrite, hostCallOverwrite } from "@/lib/call-config";
+import { nextShareOrder, shouldStopMyShare, moderatorIdsFromRoomsInfo, type ShareStopReason } from "@/lib/share-arbiter";
+import { attachJitsi, detachJitsi, recordingStatusFromJitsi } from "@/lib/recording-bus";
 
 /**
  * The meeting, held ON the site (Admiral, 0018.05.17): the jitsi room rides
@@ -35,6 +39,12 @@ interface JitsiWireEventData {
   role?: string;
   mediaType?: string;
   isMuted?: boolean;
+  /** round 2: `contentSharingParticipantsChanged` carries the ids sharing */
+  data?: unknown;
+  /** block 979,318: recordingStatusChanged's own keys */
+  on?: boolean;
+  mode?: string;
+  error?: string;
 }
 
 declare global {
@@ -42,6 +52,13 @@ declare global {
     JitsiMeetExternalAPI?: new (domain: string, opts: Record<string, unknown>) => {
       addListener: (ev: string, cb: (data: JitsiWireEventData) => void) => void;
       dispose: () => void;
+      /* Heart Field phase 1: the External API's command door — used for
+         `overwriteConfig` (a live toolbar change without a rejoin), the
+         one-sharer rule's own toggleShareScreen, and (block 979,318) the
+         Record button's startRecording/stopRecording. */
+      executeCommand: (command: string, ...args: unknown[]) => void;
+      /* round 2: each participant's role (one screen share at a time) */
+      getRoomsInfo?: () => Promise<unknown>;
     };
   }
 }
@@ -87,6 +104,9 @@ export function jitsiEmbedOptions({
   markUrl,
   origin,
   guestView,
+  callView,
+  allowShare,
+  toolbarAlwaysVisible,
 }: {
   room: string;
   parentNode: HTMLElement | null;
@@ -95,7 +115,20 @@ export function jitsiEmbedOptions({
   origin: string;
   /** TASK-477: true only for the /reading guest mounts. */
   guestView?: boolean;
+  /** Heart Field phase 1: the room call's two views (call-config.ts).
+   *  Absent = every pre-existing caller, byte-identical. */
+  callView?: "member" | "host";
+  /** member view only: may members share their screen in this room? */
+  allowShare?: boolean;
+  /** the per-person toolbar show/hide (toolbarConfig.alwaysVisible) */
+  toolbarAlwaysVisible?: boolean;
 }): Record<string, unknown> {
+  const callOverwrite =
+    callView === "member"
+      ? memberCallOverwrite({ allowShare: !!allowShare, toolbarAlwaysVisible: !!toolbarAlwaysVisible })
+      : callView === "host"
+        ? hostCallOverwrite({ toolbarAlwaysVisible: !!toolbarAlwaysVisible })
+        : {};
   return {
     roomName: room,
     parentNode,
@@ -107,6 +140,7 @@ export function jitsiEmbedOptions({
       disableDeepLinking: true,
       defaultLogoUrl: markUrl,
       ...(guestView ? { toolbarButtons: GUEST_TOOLBAR_BUTTONS } : {}),
+      ...callOverwrite,
     },
     interfaceConfigOverwrite: {
       SHOW_JITSI_WATERMARK: false,
@@ -277,6 +311,10 @@ export default function JitsiRoom({
   guestView,
   onHostVideo,
   onJoined,
+  callView,
+  allowShare,
+  toolbarAlwaysVisible,
+  onShareStopped,
 }: {
   domain: string;
   room: string;
@@ -309,12 +347,41 @@ export default function JitsiRoom({
    *  prejoin screen, and the book picture must never hide its Join
    *  button. Every other caller leaves this unset. */
   onJoined?: (joined: boolean) => void;
+  /** Heart Field phase 1: the room stage's call view — "member" (muted,
+   *  camera off until chosen, the safe toolbar) or "host" (Love, from an
+   *  operator session: the full toolbar, straight in). Every other caller
+   *  leaves it unset and is unaffected. */
+  callView?: "member" | "host";
+  /** member view: may members share their screen? A change while in the
+   *  call is pushed through `overwriteConfig` — no rejoin. */
+  allowShare?: boolean;
+  /** the per-person toolbar show/hide, pushed the same way. */
+  toolbarAlwaysVisible?: boolean;
+  /** round 2 (one screen share at a time, share-arbiter.ts): told when
+   *  this MEMBER page stopped its own share because Love or a newer
+   *  sharer took over — the parent says so under the frame. */
+  onShareStopped?: (reason: ShareStopReason) => void;
 }) {
   const holder = useRef<HTMLDivElement>(null);
+  /* Heart Field phase 1: the call's live switches are READ at boot through
+     refs, never boot-effect dependencies — flipping one must not tear the
+     call down and rejoin. The effect below pushes changes into the running
+     call instead. */
+  const apiRef = useRef<{ executeCommand?: (command: string, ...args: unknown[]) => void } | null>(null);
+  const shareRef = useRef(allowShare);
+  const toolbarRef = useRef(toolbarAlwaysVisible);
+  const shareStoppedRef = useRef(onShareStopped);
+  useEffect(() => {
+    shareRef.current = allowShare;
+    toolbarRef.current = toolbarAlwaysVisible;
+    shareStoppedRef.current = onShareStopped;
+  });
   const [state, setState] = useState<"loading" | "live" | "ended" | "failed">("loading");
+  /* block 976,021: "The community" hides while Classes is off */
+  const classesHref = useClassesDoor();
 
   useEffect(() => {
-    let api: { dispose: () => void } | null = null;
+    let api: { dispose: () => void; executeCommand: (command: string, ...args: unknown[]) => void } | null = null;
     let live = true;
     let hostVideoTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -336,13 +403,51 @@ export default function JitsiRoom({
           markUrl,
           origin: siteOrigin(),
           guestView,
+          callView,
+          allowShare: shareRef.current,
+          toolbarAlwaysVisible: toolbarRef.current,
         }),
       );
       api = a;
+      apiRef.current = a;
       setState("live");
+      /* block 979,318: the Record control (RoomRecording.tsx) reaches this
+       * call through the recording bus, and every viewer's embed reports
+       * Jitsi's own recording state there for the red ● Recording line. */
+      attachJitsi(room, a);
+      a.addListener("recordingStatusChanged", (data) => { if (live) recordingStatusFromJitsi(room, data); });
       /* TASK-488: a fresh boot always starts on the prejoin screen */
       onJoined?.(false);
       if (onJoined) a.addListener("videoConferenceJoined", () => { if (live) onJoined(true); });
+
+      /* round 2: ONE SCREEN SHARE AT A TIME (share-arbiter.ts). A member
+         page stops its OWN share when Love (a moderator) shares too, or a
+         newer member share arrives. 9365 can't stop someone else's share,
+         so every one of our member pages looks after its own. The host
+         page never stops hers. */
+      if (callView === "member") {
+        let selfId: string | null = null;
+        let order: string[] = [];
+        a.addListener("videoConferenceJoined", (data) => { selfId = hostEventParticipantId(data) || null; });
+        a.addListener("contentSharingParticipantsChanged", (data) => {
+          const now = Array.isArray(data.data) ? data.data.map(String) : [];
+          order = nextShareOrder(order, now);
+          if (!selfId || !order.includes(selfId) || order.length < 2) return;
+          const snapshot = [...order];
+          const rolesP = a.getRoomsInfo ? a.getRoomsInfo().catch(() => null) : Promise.resolve(null);
+          void rolesP.then((info) => {
+            if (!live) return;
+            const reason = shouldStopMyShare({ selfId, order: snapshot, moderatorIds: moderatorIdsFromRoomsInfo(info), selfIsHost: false });
+            if (!reason) return;
+            try {
+              a.executeCommand?.("toggleShareScreen", { enable: false });
+            } catch {
+              /* an older build — nothing more we can do from here */
+            }
+            shareStoppedRef.current?.(reason);
+          });
+        });
+      }
       // both farewell paths land HERE, not on jit.si
       a.addListener("readyToClose", () => { if (live) { setState("ended"); onJoined?.(false); onEnded?.(); } });
       a.addListener("videoConferenceLeft", () => { if (live) { setState("ended"); onJoined?.(false); onEnded?.(); } });
@@ -404,10 +509,38 @@ export default function JitsiRoom({
     }
     return () => {
       live = false;
+      apiRef.current = null;
+      if (api) detachJitsi(room, api);
       api?.dispose();
       if (hostVideoTimeout) clearTimeout(hostVideoTimeout);
     };
-  }, [domain, room, displayName, onEnded, guestView, onHostVideo, onJoined]);
+  }, [domain, room, displayName, onEnded, guestView, onHostVideo, onJoined, callView]);
+
+  /* Heart Field phase 1: Love's "Members may share screen" switch and the
+     member's own toolbar show/hide reach a call already in progress
+     through the External API's `overwriteConfig` (toolbarButtons,
+     mainToolbarButtons and toolbarConfig are all on 9365's overwritable
+     list). Only the keys that can change are sent. If a Jitsi build ever
+     ignores it, the next join boots with the new settings anyway. */
+  useEffect(() => {
+    if (!callView || !apiRef.current?.executeCommand) return;
+    const full = jitsiEmbedOptions({
+      room,
+      parentNode: null,
+      markUrl: "",
+      origin: "",
+      callView,
+      allowShare,
+      toolbarAlwaysVisible,
+    }).configOverwrite as Record<string, unknown>;
+    const push: Record<string, unknown> = { toolbarConfig: full.toolbarConfig, mainToolbarButtons: full.mainToolbarButtons };
+    if (callView === "member") push.toolbarButtons = full.toolbarButtons;
+    try {
+      apiRef.current.executeCommand("overwriteConfig", push);
+    } catch {
+      /* an older build without the command — the next join carries it */
+    }
+  }, [callView, allowShare, toolbarAlwaysVisible, room]);
 
   if (state === "ended") {
     return (
@@ -420,7 +553,7 @@ export default function JitsiRoom({
         </p>
         <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
           <Link className="btn" href="/me">My calendar</Link>
-          <Link className="btn btn-ghost" href="/classes">The community</Link>
+          {classesHref && <Link className="btn btn-ghost" href={classesHref}>The community</Link>}
         </div>
       </div>
     );
