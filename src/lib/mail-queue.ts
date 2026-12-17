@@ -282,26 +282,38 @@ async function readSendControl(sendId: string): Promise<{ cancelled: boolean; at
 }
 
 /** The last few sends for one letter, newest first, each with its own
- *  tally — legacy missing records remain unknown in strict mode; compatibility callers
- *  may still omit them. UI and reminder paths always use strict reads. */
+ *  tally. `strict` throws only on a vault ERROR (outage, Redis error), so
+ *  the UI can say "unknown" instead of "Draft". An id whose record is gone
+ *  (expired under the old 14-day TTL, or never written because
+ *  `initSendRecord` is best effort) is skipped and counted in `missing`,
+ *  never an error: a gap in history must not lock the letter's send buttons. */
+export async function sendHistoryForLetter(
+  key: string,
+  limit = 5,
+  strict = false,
+): Promise<{ sends: Array<SendRecord & { sendId: string }>; missing: number }> {
+  try {
+    const ids = ((await kv(["LRANGE", sendsForLetterKey(key), "0", String(limit - 1)])) as string[] | null) ?? [];
+    const sends: Array<SendRecord & { sendId: string }> = [];
+    let missing = 0;
+    for (const sendId of ids) {
+      const rec = await getSendRecord(sendId, strict);
+      if (rec) sends.push({ ...rec, sendId });
+      else missing++;
+    }
+    return { sends, missing };
+  } catch (err) {
+    if (strict) throw err;
+    return { sends: [], missing: 0 };
+  }
+}
+
 export async function recentSendsForLetter(
   key: string,
   limit = 5,
   strict = false,
 ): Promise<Array<SendRecord & { sendId: string }>> {
-  try {
-    const ids = ((await kv(["LRANGE", sendsForLetterKey(key), "0", String(limit - 1)])) as string[] | null) ?? [];
-    const out: Array<SendRecord & { sendId: string }> = [];
-    for (const sendId of ids) {
-      const rec = await getSendRecord(sendId, strict);
-      if (!rec && strict) throw new Error("send history incomplete");
-      if (rec) out.push({ ...rec, sendId });
-    }
-    return out;
-  } catch (err) {
-    if (strict) throw err;
-    return [];
-  }
+  return (await sendHistoryForLetter(key, limit, strict)).sends;
 }
 
 /** `tick()`'s own call, once per queued item that just resolved (sent OR

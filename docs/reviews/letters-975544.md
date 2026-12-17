@@ -98,7 +98,7 @@ Merge and ship remain the Admiral's. This branch does neither.
 - Fixture servers/ports shut down and verified free. No production mail or writes.
 
 The screenshot fixture uses invented content and addresses. Local artifacts:
-`/home/pac/dev/briefings/oc-letters-schedule-truth-shots/site-chrome/`.
+the house briefings folder (kept off this public repo).
 The first screenshot run used the repository's default SCAR chrome; it is not
 product evidence. The second build/run uses the artist's `site` chrome above.
 

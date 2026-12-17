@@ -16,10 +16,11 @@ export const deliveryCopy = {
 export function deliveryTime(iso: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "longGeneric" }).format(new Date(iso));
 }
-export interface DeliverySummary { state: "draft" | "scheduled" | "sending" | "sent" | "cancelled" | "unknown"; sent?: number; queued?: number; dropped?: number; at?: string }
+export interface DeliverySummary { state: "draft" | "earlier" | "scheduled" | "sending" | "sent" | "cancelled" | "unknown"; sent?: number; queued?: number; dropped?: number; at?: string }
 export function deliveryWords(s: DeliverySummary): string {
   switch (s.state) {
     case "draft": return "Draft · no send to the list on record";
+    case "earlier": return "Sent before · the count from that send was not kept";
     case "scheduled": return `Scheduled for ${deliveryTime(s.at!)}`;
     case "sending": return `Sending · ${s.sent} of ${s.queued} sent`;
     case "sent": return `Sent to ${s.sent}${s.dropped ? ` · ${s.dropped} not sent` : ""}`;

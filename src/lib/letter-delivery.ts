@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "crypto";
 import { capRemaining, sendMail, brandShell } from "./mail";
 import { getLetterOverride, isLetterKey } from "./letters";
-import { getSendRecord, recentSendsForLetter, type SendRecord } from "./mail-queue";
+import { getSendRecord, sendHistoryForLetter, type SendRecord } from "./mail-queue";
 import { offerNotifyTo } from "./pwyc-letters";
 import { siteBase, validEmail } from "./subscribers";
 import { deliveryNotice, type DeliverySummary } from "./letter-delivery-copy";
@@ -20,7 +20,9 @@ export async function deliveryKv(cmd: unknown[]): Promise<unknown> {
 const INTENTS = "letters:schedule-intents";
 const NOTICES = "letters:delivery-notices";
 const HEARTBEAT = "mail:last-completed-tick";
-export interface ScheduleIntent { id: string; at: string }
+/** `setAtMs`: when the time was picked, so a later missed check only counts sends made after it.
+ *  `missedNotifiedAtMs`: the missed note went out; later ticks skip it. */
+export interface ScheduleIntent { id: string; at: string; setAtMs?: number; missedNotifiedAtMs?: number }
 export async function getScheduleIntent(key: string): Promise<ScheduleIntent | null> {
   const raw = await deliveryKv(["HGET", INTENTS, key]);
   return raw ? JSON.parse(String(raw)) : null;
@@ -29,14 +31,14 @@ export async function saveScheduleIntent(key: string, at: string | null): Promis
   if (!at) { await deliveryKv(["HDEL", INTENTS, key]); return null; }
   const prev = await getScheduleIntent(key);
   if (prev?.at === at) return prev;
-  const intent = { id: randomUUID(), at };
+  const intent: ScheduleIntent = { id: randomUUID(), at, setAtMs: Date.now() };
   await deliveryKv(["HSET", INTENTS, key, JSON.stringify(intent)]);
   return intent;
 }
-export function summarizeDelivery(sends: SendRecord[], now = Date.now()): DeliverySummary {
+export function summarizeDelivery(sends: SendRecord[], now = Date.now(), missing = 0): DeliverySummary {
   // An unfinished older send must not disappear behind a newer completed send.
   const s = sends.find((s) => !s.cancelled && s.sent + s.dropped < s.queued) ?? sends[0];
-  if (!s) return { state: "draft" };
+  if (!s) return { state: missing > 0 ? "earlier" : "draft" };
   const base = { sent: s.sent, queued: s.queued, dropped: s.dropped };
   if (s.cancelled) return { ...base, state: "cancelled" };
   if (s.sent + s.dropped >= s.queued) return { ...base, state: "sent" };
@@ -44,7 +46,9 @@ export function summarizeDelivery(sends: SendRecord[], now = Date.now()): Delive
   return { ...base, state: "sending" };
 }
 export async function letterDeliverySummary(key: string): Promise<DeliverySummary> {
-  try { return summarizeDelivery(await recentSendsForLetter(key, 8, true)); }
+  // Three records are enough to find an unfinished send behind a newer one;
+  // the room asks this for every letter, so keep the vault reads small.
+  try { const h = await sendHistoryForLetter(key, 3, true); return summarizeDelivery(h.sends, Date.now(), h.missing); }
   catch { return { state: "unknown" }; }
 }
 
@@ -89,7 +93,9 @@ export async function processDeliveryNotices(now = Date.now()): Promise<void> {
     try {
       const item = JSON.parse(raw) as Notice;
       const s = await getSendRecord(item.sendId, true);
-      if (!s) continue; // unknown is never sent or cancelled
+      // Strict read: a vault error throws (retry next tick). A record that is
+      // simply gone can never finish, so drop the work item instead of walking it forever.
+      if (!s) { await deliveryKv(["HDEL", NOTICES, id]); continue; }
       if (s.cancelled) { await deliveryKv(["HDEL", NOTICES, id]); continue; }
       const p = { subject: item.subject, at: s.scheduledFor, queued: s.queued, sent: s.sent, dropped: s.dropped, url: `${siteBase()}/a/letters/${encodeURIComponent(s.key)}` };
       if (s.scheduledFor !== "next tick" && !(await notifyOnce(`scheduled:${id}:${s.scheduledFor}`, false, deliveryNotice("scheduled", p)))) continue;
@@ -99,14 +105,19 @@ export async function processDeliveryNotices(now = Date.now()): Promise<void> {
   for (const [key, raw] of hashEntries(await deliveryKv(["HGETALL", INTENTS]))) {
     try {
       const intent = JSON.parse(raw) as ScheduleIntent;
-      if (!Number.isFinite(Date.parse(intent.at)) || Date.parse(intent.at) > now) continue;
+      if (intent.missedNotifiedAtMs || !Number.isFinite(Date.parse(intent.at)) || Date.parse(intent.at) > now) continue;
       if (!(await isLetterKey(key))) { await deliveryKv(["HDEL", INTENTS, key]); continue; }
       // STRICT read: an outage or dangling history ID can never become a missed note.
-      if ((await recentSendsForLetter(key, 8, true)).length) continue;
+      // Only a send made AFTER the time was picked answers this intent; an
+      // older send of the same letter must not silence a new missed moment.
+      const since = intent.setAtMs ?? 0;
+      if ((await sendHistoryForLetter(key, 8, true)).sends.some((x) => x.createdAtMs >= since)) continue;
       const tpl = await getLetterOverride(key);
       if (!tpl) continue;
       const p = { subject: tpl.subject, at: intent.at, queued: 0, sent: 0, dropped: 0, url: `${siteBase()}/a/letters/${encodeURIComponent(key)}` };
-      await notifyOnce(`missed:${key}:${intent.id}`, true, deliveryNotice("missed", p));
+      if (await notifyOnce(`missed:${key}:${intent.id}`, true, deliveryNotice("missed", p))) {
+        await deliveryKv(["HSET", INTENTS, key, JSON.stringify({ ...intent, missedNotifiedAtMs: now })]);
+      }
     } catch { console.error("letter missed-moment check deferred"); }
   }
 }
