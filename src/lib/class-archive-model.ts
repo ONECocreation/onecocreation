@@ -95,6 +95,33 @@ export function recordingShelf(
     }));
 }
 
+/** What one shelf row says (block 980,451, pac's mark on the first shelf: "not
+ *  a fan of the watch and put on opening the heart buttons are on the next
+ *  line"). The class name rode inside a chip AND inside the button, so any
+ *  class with a real name pushed the buttons under the date, and a long one
+ *  ran off a phone. A class name can be any length, so now it only ever sits
+ *  on a line of its own, which wraps. The chip is the state in fixed words
+ *  and the action's words are fixed, so the two buttons are always the same
+ *  size. `actionHint` names the class for the button's hover words. */
+export interface ShelfRowWords {
+  state: "on" | "off";
+  chip: string;
+  classLine: string | null;
+  action: "open" | "put" | "new";
+  actionWords: string;
+  actionHint: string;
+}
+
+export function shelfRowWords(r: Pick<ShelfRecording, "onClass" | "fromClass">): ShelfRowWords {
+  if (r.onClass) {
+    return { state: "on", chip: "on a class", classLine: `Plays on ${r.onClass.title}`, action: "open", actionWords: "Open class", actionHint: `Open ${r.onClass.title}` };
+  }
+  if (r.fromClass) {
+    return { state: "off", chip: "not on a class yet", classLine: `Recorded from ${r.fromClass.title}`, action: "put", actionWords: "Put on its class", actionHint: `Put on ${r.fromClass.title}` };
+  }
+  return { state: "off", chip: "not on a class yet", classLine: null, action: "new", actionWords: "New class for it", actionHint: "Start a new class with this recording" };
+}
+
 /** What a file is, for the little icon beside it (🎵 📄 🎥 📎). */
 export type AttachmentFileKind = "audio" | "video" | "pdf" | "file";
 

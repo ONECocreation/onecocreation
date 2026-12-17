@@ -3,7 +3,7 @@ import { generateSecretKey, getPublicKey, nip19 } from "nostr-tools";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { isolateCwd } from "./helpers/isolate-cwd";
-import { recordingShelf, type SiteRecordingChoice } from "@/lib/class-archive-model";
+import { recordingShelf, shelfRowWords, type SiteRecordingChoice } from "@/lib/class-archive-model";
 
 /**
  * Block 980,3xx (lane oc-studio-recordings): the Recordings shelf in
@@ -84,6 +84,41 @@ describe("recordingShelf (pure)", () => {
   });
 });
 
+describe("shelfRowWords (pure): what one row of the shelf says", () => {
+  const LONG = "Universal Laws: Divine Oneness and the Law of Vibration";
+
+  it("on a class: the chip is fixed words and the class is named on its own line", () => {
+    expect(shelfRowWords({ onClass: { id: "c", title: LONG }, fromClass: null })).toMatchObject({
+      state: "on", chip: "on a class", classLine: `Plays on ${LONG}`, action: "open", actionWords: "Open class", actionHint: `Open ${LONG}`,
+    });
+  });
+
+  it("recorded from a class page and not on it yet: the button offers that class", () => {
+    expect(shelfRowWords({ onClass: null, fromClass: { id: "c", title: "Opening the Heart" } })).toMatchObject({
+      state: "off", chip: "not on a class yet", classLine: "Recorded from Opening the Heart", action: "put", actionWords: "Put on its class", actionHint: "Put on Opening the Heart",
+    });
+  });
+
+  it("tied to no class: no class line, and a new class is the offer", () => {
+    expect(shelfRowWords({ onClass: null, fromClass: null })).toMatchObject({ state: "off", chip: "not on a class yet", classLine: null, action: "new", actionWords: "New class for it" });
+  });
+
+  it("the class it plays on wins over the class it was recorded from", () => {
+    expect(shelfRowWords({ onClass: { id: "a", title: "A" }, fromClass: { id: "b", title: "B" } }).action).toBe("open");
+  });
+
+  it("a class name never rides in the chip or the button, whatever its length (block 980,451)", () => {
+    for (const r of [{ onClass: { id: "c", title: LONG }, fromClass: null }, { onClass: null, fromClass: { id: "c", title: LONG } }]) {
+      const w = shelfRowWords(r);
+      expect(w.chip).not.toContain("Universal");
+      expect(w.actionWords).not.toContain("Universal");
+      expect(w.actionWords.length).toBeLessThanOrEqual(16);
+      expect(w.classLine).toContain(LONG);
+      expect(w.actionHint).toContain(LONG);
+    }
+  });
+});
+
 describe("Watch: a private link for one recording", () => {
   it("an operator gets a signed, expiring link to a recording filed in that room", async () => {
     const res = await watch(`room=heart-field&file=${encodeURIComponent(A)}`);
@@ -127,6 +162,17 @@ describe("the desk", () => {
   it("says Watch is private, and that an empty room has none yet", () => {
     expect(desk).toContain("Watch is private to you.");
     expect(desk).toContain("No recordings in {roomTitle} yet.");
+  });
+
+  it("one row per recording: the words left, the two actions beside them, one width each (block 980,451)", () => {
+    const shelf = desk.slice(desk.indexOf("function RecordingShelf"), desk.indexOf("const WEEKDAYS"));
+    expect(shelf).toContain("shelfRowWords(r)");
+    expect(shelf).not.toMatch(/\.title\}/); // no class name typed into a chip or a button
+    expect(shelf).toContain("{w.actionWords}");
+    const css = readFileSync(join(__dirname, "..", "src/app/kit.css"), "utf8");
+    expect(css).toMatch(/\.kitx-desk-rec\{[^}]*grid-template-columns:minmax\(0,1fr\) auto/);
+    expect(css).toMatch(/\.kitx-desk-rec-acts\{display:grid;grid-template-columns:1fr 1fr/);
+    expect(css).not.toContain(".kitx-desk-rec-row");
   });
 
   it("putting a recording on a class only fills the form: Love still presses Save", () => {
