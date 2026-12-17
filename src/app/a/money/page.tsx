@@ -174,7 +174,7 @@ export default function MoneyRoom() {
   return (
     <div className="p-6 text-sm" style={{ color: "var(--ink)" }}>
       <SectionHead label="The Jars" />
-      <p style={{ margin: "-4px 0 8px", fontSize: ".72rem", color: "var(--muted)" }}>read live from the basket orders and BTCPay</p>
+      <p style={{ margin: "-4px 0 8px", fontSize: ".75rem", color: "var(--muted)" }}>read live from the basket orders and BTCPay</p>
       <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))" }}>
         {JARS.map(({ key, label }) => {
           const t = ledger?.totals?.[key];
@@ -188,7 +188,7 @@ export default function MoneyRoom() {
                 {/* T-646: card gifts beside the sats, in their own currency, never added */}
                 {Object.entries(t?.settledFiat ?? {}).map(([cur, amt]) => ` · ${dollars(amt, cur)}`)}
               </div>
-              <div style={{ fontSize: ".72rem", color: "var(--muted)" }}>
+              <div style={{ fontSize: ".75rem", color: "var(--muted)" }}>
                 {t?.count ?? 0} gifts{pulse?.thisMoon ? ` · ${pulse.thisMoon} this moon` : ""}
                 {key === "payforward" && (
                   <span title="Love passes this jar onward. The doors live on /store">
@@ -207,7 +207,7 @@ export default function MoneyRoom() {
           );
         })}
       </div>
-      <p style={{ margin: "8px 0 0", fontSize: ".72rem", color: "var(--muted)" }}>
+      <p style={{ margin: "8px 0 0", fontSize: ".75rem", color: "var(--muted)" }}>
         Tips break out per artist once trainers land. Every jar keeps its own line in the books.
       </p>
 
@@ -266,8 +266,8 @@ export default function MoneyRoom() {
           <option value="all">all time</option>
         </select>
         <span style={{ flex: 1 }} />
-        <a className="btn btn-sm" href={exportHref("csv")} download>Download CSV</a>
-        <a className="btn btn-ghost btn-sm" href={exportHref("quickbooks")} download>QuickBooks</a>
+        <a className="kit-btn kit-btn-main kit-btn-sm" href={exportHref("csv")} download>Download CSV</a>
+        <a className="kit-btn kit-btn-second kit-btn-sm" href={exportHref("quickbooks")} download>QuickBooks</a>
       </div>
       {kind === "tips" ? (
         <p style={{ color: "var(--muted)", fontSize: ".85rem" }}>
@@ -280,7 +280,7 @@ export default function MoneyRoom() {
           <thead>
             <tr>
               {["When (BFT)", "What", "Who", "Sats", "State"].map((h) => (
-                <th key={h} style={{ fontSize: ".6rem", letterSpacing: ".1em", textTransform: "uppercase",
+                <th key={h} style={{ fontSize: ".75rem", letterSpacing: ".1em", textTransform: "uppercase",
                   color: "var(--muted)", textAlign: "left", padding: "0 10px", fontWeight: 600 }}>{h}</th>
               ))}
             </tr>
@@ -370,14 +370,14 @@ export default function MoneyRoom() {
             )}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
               {detail.state === "settled" && (
-                <button className="btn btn-sm" onClick={() => fulfil(detail)} disabled={busy}>
+                <button className="kit-btn kit-btn-main kit-btn-sm" onClick={() => fulfil(detail)} disabled={busy}>
                   {busy ? "Marking…" : "Mark fulfilled ✓"}
                 </button>
               )}
-              <a className="btn btn-ghost btn-sm" href={`/store/order/${detail.id}`} target="_blank" rel="noreferrer">
+              <a className="kit-btn kit-btn-second kit-btn-sm" href={`/store/order/${detail.id}`} target="_blank" rel="noreferrer">
                 Open order page
               </a>
-              <button className="btn btn-ghost btn-sm" onClick={() => setDetail(null)}>Close</button>
+              <button className="kit-btn kit-btn-second kit-btn-sm" onClick={() => setDetail(null)}>Close</button>
             </div>
           </div>
         </div>

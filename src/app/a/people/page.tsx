@@ -47,7 +47,7 @@ export default function PeopleRoom() {
 
   return (
     <div className="p-6 text-sm" style={{ color: "var(--ink)" }}>
-      <label htmlFor="people-search" style={{ display: "block", margin: "0 0 4px 2px", fontSize: ".72rem", color: "var(--muted)" }}>
+      <label htmlFor="people-search" style={{ display: "block", margin: "0 0 4px 2px", fontSize: ".75rem", color: "var(--muted)" }}>
         Search members
       </label>
       <input id="people-search" aria-label="Search members" value={q} onChange={(e) => setQ(e.target.value)} placeholder="search members…"
@@ -91,7 +91,7 @@ export default function PeopleRoom() {
                       ? "linked ✓: both doors now see one member"
                       : "link failed");
                   }}
-                  className="btn btn-sm"
+                  className="kit-btn kit-btn-main kit-btn-sm"
                 >
                   LINK ACCOUNTS
                 </button>

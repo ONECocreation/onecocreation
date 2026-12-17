@@ -134,7 +134,7 @@ export default function PeopleTable<T extends PersonRow>({
           {shown.length} of {people.length} shown
         </span>
         {on > 0 && (
-          <button type="button" onClick={clear} className="btn btn-sm">
+          <button type="button" onClick={clear} className="kit-btn kit-btn-second kit-btn-sm">
             Clear filters
           </button>
         )}
